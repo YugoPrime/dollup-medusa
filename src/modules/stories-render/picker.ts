@@ -1,11 +1,20 @@
 import { classifyImageKind } from "../stories/image-kind"
 import type { ProductSnapshot, SnapshotVariant } from "../stories/snapshot"
+import {
+  XMAS_ONE_COLOR_ROTATION,
+  XMAS_TWO_COLOR_ROTATION,
+  adventLineFor,
+  isChristmasPiece,
+} from "./christmas"
 
 export type PickedRender = {
   template_slug: string
   slot_inputs: Record<string, string>
   text_overrides: Record<string, string>
 }
+
+/** What pickTemplate knows about the slot beyond the product: its MU plan date. */
+export type PickContext = { planDate?: string }
 
 // new-arrival is intentionally NOT in the rotation pool — it should only fire
 // when the product is actually new (snapshot.is_new_arrival=true). Including
@@ -454,6 +463,29 @@ function buildTextOverrides(
       if (sku) out.sku = sku
       return out
     }
+    // Christmas 2026 (collection30 dresses, 1–25 Dec). pickTemplate adds the
+    // date-dependent advent_line. sku is always set: an empty code beats the
+    // template's IS0000 placeholder.
+    case "xmas-bauble":
+    case "xmas-bauble-cream": {
+      out.product_name = productNameLabel(snapshot, 40)
+      out.price = price
+      out.size = collectSizes(snapshot, 28)
+      out.sku = sku ?? ""
+      return out
+    }
+    case "xmas-two-gifts":
+    case "xmas-two-gifts-cream": {
+      const colors = snapshot.variants_in_stock
+      out.product_name = productNameLabel(snapshot, 40)
+      out.price = price
+      out.color_a_label = colorLabel(colors[0], 18) ?? ""
+      out.color_b_label = colorLabel(colors[1], 18) ?? ""
+      out.size_a = sizesForVariant(colors[0], 22)
+      out.size_b = sizesForVariant(colors[1], 22)
+      out.sku = sku ?? ""
+      return out
+    }
     default:
       // Unknown slug → empty overrides means the template renders with its
       // `default` placeholder values (Rs.0 / IS0000 / etc). Loud warn so a
@@ -465,6 +497,70 @@ function buildTextOverrides(
         `[stories-picker] buildTextOverrides: no case for slug "${slug}" — rendering with template defaults (likely Rs.0 / IS0000). Add a switch arm.`,
       )
       return out
+  }
+}
+
+function isOnSale(snapshot: ProductSnapshot): boolean {
+  return snapshot.compare_at_price_mur != null && snapshot.compare_at_price_mur > snapshot.price_mur
+}
+
+function onSalePick(snapshot: ProductSnapshot, leadFront: string): PickedRender {
+  return {
+    template_slug: "on-sale",
+    slot_inputs: { hero: leadFront },
+    text_overrides: buildTextOverrides("on-sale", snapshot),
+  }
+}
+
+/**
+ * The tint (blush or cream) of a Christmas layout: the least used when the
+ * caller passes today's count map, else slotIndex parity (the admin "Auto
+ * render" button has no map). Null when both tints are at today's cap.
+ */
+function christmasTint(
+  rotation: readonly string[],
+  slotIndex: number,
+  pickedSoFar: Map<string, number> | undefined,
+): string | null {
+  const open = rotation.filter((s) => !isSaturated(pickedSoFar, s))
+  if (open.length === 0) return null
+  return pickedSoFar ? leastUsed(open, pickedSoFar) : rotation[slotIndex % rotation.length]
+}
+
+/**
+ * Christmas layouts for a piece with 1–2 colours: two named colours with
+ * distinct fronts → xmas-two-gifts; otherwise xmas-bauble on the lead colour.
+ * The back photo goes in the bauble only when there is one (no back → the
+ * template hides the bauble). The caller adds advent_line.
+ */
+function pickChristmas(
+  snapshot: ProductSnapshot,
+  leadFront: string,
+  slotIndex: number,
+  pickedSoFar: Map<string, number> | undefined,
+): PickedRender | null {
+  const colors = snapshot.variants_in_stock
+  if (colors.length === 2 && colorLabel(colors[0], 18) && colorLabel(colors[1], 18)) {
+    const b = pickFront(colors[1], new Set([leadFront]))
+    if (b) {
+      const slug = christmasTint(XMAS_TWO_COLOR_ROTATION, slotIndex, pickedSoFar)
+      if (!slug) return null
+      const used = new Set([leadFront, b])
+      const back = pickBack(colors[0], used) ?? pickBackFromAnyOther(colors, 0, used)
+      return {
+        template_slug: slug,
+        slot_inputs: { front_a: leadFront, front_b: b, ...(back ? { back } : {}) },
+        text_overrides: buildTextOverrides(slug, snapshot),
+      }
+    }
+  }
+  const slug = christmasTint(XMAS_ONE_COLOR_ROTATION, slotIndex, pickedSoFar)
+  if (!slug) return null
+  const back = pickBack(colors[0], new Set([leadFront]))
+  return {
+    template_slug: slug,
+    slot_inputs: { front: leadFront, ...(back ? { back } : {}) },
+    text_overrides: buildTextOverrides(slug, snapshot),
   }
 }
 
@@ -480,6 +576,10 @@ function buildTextOverrides(
  *   - lifestyle-overlay is the only template that consumes a real shot.
  *
  * Decision order:
+ *   0. Christmas (ctx.planDate 1–25 Dec 2026, collection30 tag, Dresses — see
+ *      christmas.ts): on sale → "on-sale"; 1–2 colours → xmas-bauble /
+ *      xmas-two-gifts (blush or cream, capped); 3+ colours fall through. Runs
+ *      ahead of the daily cutout guarantee.
  *   1. compare_at_price set + above current price → "on-sale" (exempt from cap)
  *   2. 3+ colors with backs → "product-3colors" (exempt from cap — only
  *      template that can show 3 colors at once)
@@ -502,6 +602,7 @@ export function pickTemplate(
   snapshot: ProductSnapshot | null,
   slotIndex: number,
   pickedSoFar?: Map<string, number>,
+  ctx?: PickContext,
 ): PickedRender | null {
   if (!snapshot) return null
   const colors = snapshot.variants_in_stock
@@ -512,6 +613,21 @@ export function pickTemplate(
   // returns null we have nothing to put on a stock-style story.
   const leadFront = pickFront(colors[0])
   if (!leadFront) return null
+
+  // Christmas 2026: a collection30 piece in Dresses, 1–25 Dec (MU plan date),
+  // gets a Christmas template. Runs ahead of the cutout guarantee and every
+  // other branch; on sale still wins, and 3+ colours keep the normal layouts.
+  // Returns null (falls through) when both tints are at today's cap.
+  if (ctx?.planDate && isChristmasPiece(snapshot, ctx.planDate)) {
+    if (isOnSale(snapshot)) return onSalePick(snapshot, leadFront)
+    if (colors.length < 3) {
+      const xmas = pickChristmas(snapshot, leadFront, slotIndex, pickedSoFar)
+      if (xmas) {
+        xmas.text_overrides.advent_line = adventLineFor(ctx.planDate)
+        return xmas
+      }
+    }
+  }
 
   // Daily cutout guarantee — runs BEFORE every other branch, but ONLY for
   // single-color products. Until 2026-05-26 this lived at the bottom of the
@@ -544,16 +660,7 @@ export function pickTemplate(
 
   // on-sale is exempt from the cap — sales are rare and high-value; capping
   // them would mean hiding a price drop from the feed.
-  if (
-    snapshot.compare_at_price_mur != null &&
-    snapshot.compare_at_price_mur > snapshot.price_mur
-  ) {
-    return {
-      template_slug: "on-sale",
-      slot_inputs: { hero: leadFront },
-      text_overrides: buildTextOverrides("on-sale", snapshot),
-    }
-  }
+  if (isOnSale(snapshot)) return onSalePick(snapshot, leadFront)
 
   // 3+ colors. Both templates in THREE_COLOR_ROTATION are exempt from the cap
   // — capping multi-color stories would misrepresent products with 3+ colors.

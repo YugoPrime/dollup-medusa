@@ -1,3 +1,4 @@
+import { mauritiusToday } from "../../lib/mauritius-date"
 import type { ProductSnapshot } from "../stories/snapshot"
 
 /**
@@ -23,6 +24,17 @@ const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/
 export function isChristmasDate(planDate?: string): boolean {
   if (!planDate || !ISO_DATE.test(planDate)) return false
   return planDate >= CHRISTMAS_2026.from && planDate <= CHRISTMAS_2026.until
+}
+
+/**
+ * The MU plan date (`YYYY-MM-DD`) of a slot's `scheduled_at`, for pickTemplate's
+ * context. Undefined when the time is missing or unreadable, so a caller never
+ * throws and the slot simply keeps the normal designs.
+ */
+export function planDateOf(scheduledAt: unknown): string | undefined {
+  if (!(scheduledAt instanceof Date) && typeof scheduledAt !== "string") return undefined
+  const d = new Date(scheduledAt)
+  return Number.isFinite(d.getTime()) ? mauritiusToday(d) : undefined
 }
 
 /**

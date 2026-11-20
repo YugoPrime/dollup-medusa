@@ -5,6 +5,7 @@ import { STORIES_MODULE } from "../stories"
 import type StoriesModuleService from "../stories/service"
 import type { ProductSnapshot } from "../stories/snapshot"
 import { STORIES_RENDER_MODULE } from "./index"
+import { planDateOf } from "./christmas"
 import { pickTemplate, type PickedRender } from "./picker"
 import type StoriesRenderModuleService from "./service"
 import type { RenderResult } from "./types"
@@ -218,7 +219,9 @@ export function planBatchSlots(
     const snapshot = (slot.product_snapshot ?? null) as ProductSnapshot | null
     const picked: PickedRender | null = forcedSlug
       ? { template_slug: forcedSlug, slot_inputs: {}, text_overrides: {} }
-      : pickTemplate(snapshot, slot.slot_index, pickedSoFar)
+      : pickTemplate(snapshot, slot.slot_index, pickedSoFar, {
+          planDate: planDateOf(slot.scheduled_at),
+        })
     if (!picked) {
       plans.push({
         slot,

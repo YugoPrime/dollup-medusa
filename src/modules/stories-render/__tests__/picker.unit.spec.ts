@@ -1790,3 +1790,131 @@ describe("pickTemplate", () => {
     }
   })
 })
+
+describe("Christmas templates", () => {
+  const DRESSES = "pcat_01KN5D9SQPS6KZE3V48DZNNZ5A"
+  const D = { planDate: "2026-12-03" }
+  const XMAS = { tags: ["collection30"], category_ids: [DRESSES] }
+
+  function dress(variants: SnapshotVariant[], over: Partial<ProductSnapshot> = {}): ProductSnapshot {
+    return snapshot({
+      name: "Velvet Long-Sleeve Dress",
+      price_mur: 1100,
+      variants_in_stock: variants,
+      variant_in_stock_count: variants.length,
+      ...XMAS,
+      ...over,
+    })
+  }
+  const oneColour = () => color("IS2474", ["front", "back"], { sku: "IS2474-S-G", sizes: ["S", "M", "L"], color: "green" })
+  const isXmas = (slug: string | undefined) => !!slug && slug.startsWith("xmas-")
+
+  it("one colour with front + back → xmas-bauble with the back in the bauble and the advent line", () => {
+    const p = pickTemplate(dress([oneColour()]), 0, undefined, D)!
+    expect(p.template_slug).toBe("xmas-bauble")
+    expect(p.slot_inputs).toEqual({ front: "https://r2/IS2474.jpg", back: "https://r2/IS2474-b.jpg" })
+    expect(p.text_overrides).toEqual({
+      product_name: "Velvet Long-Sleeve Dress",
+      price: "Rs.1100",
+      size: "Size: S · M · L",
+      sku: "IS2474",
+      advent_line: "Advent door 3 is open today on dollupboutique.com",
+    })
+  })
+
+  it("front only → xmas-bauble with no back key (the bauble is hidden)", () => {
+    const p = pickTemplate(dress([color("IS2451", ["front"], { sku: "IS2451-M" })]), 0, undefined, D)!
+    expect(p.template_slug).toBe("xmas-bauble")
+    expect(p.slot_inputs).toEqual({ front: "https://r2/IS2451.jpg" })
+  })
+
+  it("two colours → xmas-two-gifts with each colour's own label and sizes", () => {
+    const s = dress([
+      color("red", ["front", "back"], { sku: "IS2454-S-R", sizes: ["S", "M", "L"], color: "red" }),
+      color("lightbrown", ["front"], { sku: "IS2454-S-LB", sizes: ["S", "M"], color: "light brown" }),
+    ])
+    const p = pickTemplate(s, 0, undefined, D)!
+    expect(p.template_slug).toBe("xmas-two-gifts")
+    expect(p.slot_inputs).toEqual({
+      front_a: "https://r2/red.jpg",
+      front_b: "https://r2/lightbrown.jpg",
+      back: "https://r2/red-b.jpg",
+    })
+    expect(p.text_overrides).toMatchObject({
+      product_name: "Velvet Long-Sleeve Dress",
+      price: "Rs.1100",
+      color_a_label: "red",
+      color_b_label: "light brown",
+      size_a: "S · M · L",
+      size_b: "S · M",
+      sku: "IS2454",
+      advent_line: "Advent door 3 is open today on dollupboutique.com",
+    })
+  })
+
+  it("two colours without colour names → xmas-bauble (never the template's placeholder colours)", () => {
+    const s = dress([
+      { ...color("a", ["front", "back"]), color: null },
+      { ...color("b", ["front"]), color: null },
+    ])
+    const p = pickTemplate(s, 0, undefined, D)!
+    expect(p.template_slug).toBe("xmas-bauble")
+  })
+
+  it("rotates the blush and cream tints and respects the daily cap", () => {
+    expect(pickTemplate(dress([oneColour()]), 0, new Map([["xmas-bauble", 1]]), D)!.template_slug).toBe("xmas-bauble-cream")
+    const twoColour = dress([color("red", ["front"], { color: "red" }), color("black", ["front"], { color: "black" })])
+    expect(pickTemplate(twoColour, 0, new Map([["xmas-two-gifts", 1]]), D)!.template_slug).toBe("xmas-two-gifts-cream")
+    const full = new Map([["xmas-bauble", 2], ["xmas-bauble-cream", 2]])
+    expect(isXmas(pickTemplate(dress([oneColour()]), 0, full, D)!.template_slug)).toBe(false)
+  })
+
+  it("auto-render without a count map: slotIndex parity picks the tint", () => {
+    expect(pickTemplate(dress([oneColour()]), 0, undefined, D)!.template_slug).toBe("xmas-bauble")
+    expect(pickTemplate(dress([oneColour()]), 1, undefined, D)!.template_slug).toBe("xmas-bauble-cream")
+  })
+
+  it("only from 1 to 25 December, and 25 Dec wishes a merry Christmas", () => {
+    for (const ctx of [{ planDate: "2026-11-30" }, { planDate: "2026-12-26" }, undefined]) {
+      expect(isXmas(pickTemplate(dress([oneColour()]), 0, undefined, ctx)!.template_slug)).toBe(false)
+    }
+    const xmasDay = pickTemplate(dress([oneColour()]), 0, undefined, { planDate: "2026-12-25" })!
+    expect(isXmas(xmasDay.template_slug)).toBe(true)
+    expect(xmasDay.text_overrides.advent_line).toBe("Merry Christmas from Doll Up")
+  })
+
+  it("needs both the collection30 tag and the Dresses category", () => {
+    expect(isXmas(pickTemplate(dress([oneColour()], { tags: ["collection28"] }), 0, undefined, D)!.template_slug)).toBe(false)
+    expect(isXmas(pickTemplate(dress([oneColour()], { category_ids: ["pcat_lingerie"] }), 0, undefined, D)!.template_slug)).toBe(false)
+  })
+
+  it("on sale still wins", () => {
+    const p = pickTemplate(dress([oneColour()], { price_mur: 1100, compare_at_price_mur: 1500 }), 0, undefined, D)!
+    expect(p.template_slug).toBe("on-sale")
+  })
+
+  it("3 colours keep the normal three-colour templates", () => {
+    const s = dress([
+      color("red", ["front", "back"], { color: "red" }),
+      color("black", ["front"], { color: "black" }),
+      color("green", ["front"], { color: "green" }),
+    ])
+    expect(["product-3colors", "color-mood-rail"]).toContain(pickTemplate(s, 0, undefined, D)!.template_slug)
+  })
+
+  it("Christmas beats the daily cutout guarantee", () => {
+    const s = dress([color("IS2474", ["front", "back", "cutout"], { sku: "IS2474-S" })])
+    expect(isXmas(pickTemplate(s, 0, new Map(), D)!.template_slug)).toBe(true)
+  })
+
+  it("an old snapshot (no tags or category ids) keeps the normal designs and does not throw", () => {
+    const old = snapshot({ name: "Old Dress", variants_in_stock: [oneColour()], variant_in_stock_count: 1 })
+    expect(isXmas(pickTemplate(old, 0, undefined, D)!.template_slug)).toBe(false)
+  })
+
+  it("a long name is cut to 40 characters with an ellipsis", () => {
+    const p = pickTemplate(dress([oneColour()], { name: "Embroidered Mesh Long-Sleeve Maxi Party Dress" }), 0, undefined, D)!
+    expect(p.text_overrides.product_name.length).toBeLessThanOrEqual(40)
+    expect(p.text_overrides.product_name.endsWith("…")).toBe(true)
+  })
+})

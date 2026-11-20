@@ -1,7 +1,7 @@
 import { describe, expect, it } from "@jest/globals"
 
 import type { ProductSnapshot } from "../../stories/snapshot"
-import { CHRISTMAS_2026, adventLineFor, isChristmasDate, isChristmasPiece } from "../christmas"
+import { CHRISTMAS_2026, adventLineFor, isChristmasDate, isChristmasPiece, planDateOf } from "../christmas"
 
 const DRESSES = "pcat_01KN5D9SQPS6KZE3V48DZNNZ5A"
 
@@ -46,6 +46,19 @@ describe("adventLineFor", () => {
 
   it("wishes a merry Christmas on 25 December", () => {
     expect(adventLineFor("2026-12-25")).toBe("Merry Christmas from Doll Up")
+  })
+})
+
+describe("planDateOf", () => {
+  it("gives the Mauritius date of a slot's scheduled time", () => {
+    expect(planDateOf(new Date("2026-11-30T20:30:00.000Z"))).toBe("2026-12-01") // 00:30 MU
+    expect(planDateOf("2026-12-03T05:00:00.000Z")).toBe("2026-12-03")
+  })
+
+  it("gives undefined for a missing or unreadable time, never throws", () => {
+    expect(planDateOf(undefined)).toBeUndefined()
+    expect(planDateOf(null)).toBeUndefined()
+    expect(planDateOf("not a date")).toBeUndefined()
   })
 })
 

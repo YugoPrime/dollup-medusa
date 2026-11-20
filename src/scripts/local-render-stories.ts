@@ -42,6 +42,7 @@ import {
   summarizeBatch,
 } from "../modules/stories-render/batch"
 import { STORIES_RENDER_MODULE } from "../modules/stories-render"
+import { planDateOf } from "../modules/stories-render/christmas"
 import { pickTemplate } from "../modules/stories-render/picker"
 import type StoriesRenderModuleService from "../modules/stories-render/service"
 import type { ProductSnapshot } from "../modules/stories/snapshot"
@@ -249,7 +250,9 @@ async function runOneSlot(
   }
 
   const snapshot = (slot.product_snapshot ?? null) as ProductSnapshot | null
-  const picked = pickTemplate(snapshot, slot.slot_index)
+  const picked = pickTemplate(snapshot, slot.slot_index, undefined, {
+    planDate: planDateOf(slot.scheduled_at),
+  })
   if (!picked) {
     logger.error(
       `[local-render] slot ${slotId}: ${
