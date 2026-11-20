@@ -1,0 +1,16 @@
+/* advent-teaser: "Door 1 opens in N days", posted 00:05 MU on 28–30 Nov (mockup
+ * section 1, teaser). Shared look in ../_brand/christmas.css. No offer text, ever. */
+
+.t-head { position: absolute; top: 300px; left: 0; right: 0; }
+.t-head > * { animation: xm-rise .7s ease-out both; }
+.t-h1 { font-size: 150px; margin-top: 22px; animation-delay: .2s; }
+.t-head .xm-sub { margin-top: 26px; animation-delay: .4s; }
+
+.t-grid { position: absolute; top: 880px; left: 75px; width: 930px; display: grid; grid-template-columns: repeat(6, 140px); gap: 18px; }
+.t-grid .xm-door { height: 150px; animation: xm-popIn .55s cubic-bezier(.3,1.5,.5,1) both; animation-delay: calc(.9s + var(--i) * 55ms); }
+
+.t-count { position: absolute; top: 1590px; left: 0; right: 0; text-align: center; }
+.t-count .pill { display: inline-block; border-radius: 999px; background: var(--xm-blush); color: var(--xm-ink); font-size: 46px; padding: 24px 52px; animation: xm-rise .6s ease-out 2.5s both, xm-pulse 1.8s ease-in-out 3.3s infinite; }
+.t-count b { font-weight: 700; color: var(--xm-coral-dk); }
+
+.t-foot { position: absolute; top: 1745px; left: 0; right: 0; animation: xm-rise .6s ease-out 2.8s both; }
