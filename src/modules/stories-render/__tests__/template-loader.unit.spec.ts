@@ -87,6 +87,8 @@ describe("template-loader", () => {
       "receipt-tag-1color",
       "split-thirds-editorial",
       "swipe-through-2color",
+      "xmas-bauble",
+      "xmas-bauble-cream",
     ])
   })
 })

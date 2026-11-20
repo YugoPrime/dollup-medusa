@@ -1,0 +1,37 @@
+/* xmas-bauble: a one-colour collection30 piece, 1–25 Dec (mockup section 3,
+ * left story). The back photo hangs in a gold bauble; with no back photo the
+ * bauble is hidden by christmas.css. Shared look in ../_brand/christmas.css.
+ * xmas-bauble-cream differs from this file in the canvas background only. */
+
+.xm-canvas { background: radial-gradient(130% 60% at 50% 0%, #FFFFFF 0%, var(--xm-cream) 50%, var(--xm-blush-lt) 100%); }
+
+.band { position: absolute; z-index: 3; top: 216px; left: 0; right: 0; height: 84px; background: var(--xm-satin-h); box-shadow: 0 6px 14px rgba(80,20,12,.18); }
+.band span { position: absolute; left: 80px; top: 50%; transform: translateY(-50%); color: #fff; font-weight: 700; font-size: 32px; letter-spacing: .22em; text-transform: uppercase; white-space: nowrap; animation: xm-band .6s ease-out .1s both; }
+
+/* the product photo: visible from frame 0, zoom only */
+.pcard { position: absolute; z-index: 1; top: 330px; left: 140px; width: 800px; height: 840px; border-radius: 40px; border: 16px solid #fff; background: #fff; box-shadow: 0 26px 50px rgba(80,20,12,.18); }
+.pclip { position: absolute; inset: 0; overflow: hidden; border-radius: 24px; }
+.pclip img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 30%; display: block; animation: xm-zoomSlow 7s ease-out both; }
+
+.vrib { position: absolute; z-index: 2; top: 216px; left: 734px; width: 70px; height: 970px; background: var(--xm-satin-v); box-shadow: -4px 0 10px rgba(80,20,12,.15), 4px 0 10px rgba(80,20,12,.15); }
+.pc-bow { position: absolute; z-index: 4; left: 619px; top: 187px; width: 300px; height: 200px; }
+
+.xm-bauble { z-index: 5; left: 52px; top: 300px; width: 330px; height: 560px; transform-origin: 165px 0; animation: xm-bIn .9s cubic-bezier(.3,1.4,.5,1) .5s both, xm-swing 3.2s ease-in-out 1.4s infinite; }
+.xm-bauble .str { left: 164px; top: 0; height: 150px; }
+.xm-bauble .cap { left: 130px; top: 146px; width: 70px; height: 46px; }
+.xm-bauble .ball { left: 0; top: 186px; width: 330px; height: 330px; border: 12px solid #D4A853; }
+.xm-bauble .btag { left: 98px; top: 492px; }
+
+/* text block */
+.txt { position: absolute; top: 1210px; left: 60px; right: 60px; display: flex; flex-direction: column; align-items: center; gap: 26px; }
+.pname { font-size: 72px; line-height: 1.04; text-wrap: balance; animation: xm-rise .6s ease-out 1.0s both; }
+.prow { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; column-gap: 34px; row-gap: 12px; animation: xm-rise .6s ease-out 1.25s both; }
+.price { font-family: "Playfair Display", serif; font-weight: 700; font-size: 86px; color: var(--xm-coral-dk); }
+.size { background: var(--xm-ink); color: var(--xm-cream); font-weight: 700; font-size: 28px; letter-spacing: .12em; text-transform: uppercase; padding: 14px 30px; border-radius: 999px; white-space: nowrap; }
+.sku { font-weight: 600; font-size: 26px; letter-spacing: .08em; color: var(--xm-muted); white-space: nowrap; }
+.cta { text-align: center; margin-top: 10px; }
+.cta span { display: inline-block; background: var(--xm-coral); color: #fff; font-weight: 700; font-size: 34px; letter-spacing: .16em; text-transform: uppercase; padding: 30px 62px; border-radius: 999px; box-shadow: 0 16px 32px rgba(198,74,54,.32); animation: xm-rise .6s ease-out 1.5s both, xm-pulse 2.2s ease-in-out 2.4s infinite; }
+.advf { font-size: 29px; margin-top: 6px; animation: xm-rise .6s ease-out 1.8s both; }
+
+/* the band label rises while staying centred on the band */
+@keyframes xm-band { from { opacity: 0; transform: translateY(calc(-50% + 28px)); } to { opacity: 1; transform: translateY(-50%); } }
