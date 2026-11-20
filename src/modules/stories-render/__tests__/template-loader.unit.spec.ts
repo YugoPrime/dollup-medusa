@@ -89,6 +89,8 @@ describe("template-loader", () => {
       "swipe-through-2color",
       "xmas-bauble",
       "xmas-bauble-cream",
+      "xmas-two-gifts",
+      "xmas-two-gifts-cream",
     ])
   })
 })
