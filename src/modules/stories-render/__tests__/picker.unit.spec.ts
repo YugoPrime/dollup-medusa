@@ -1918,3 +1918,255 @@ describe("Christmas templates", () => {
     expect(p.text_overrides.product_name.endsWith("…")).toBe(true)
   })
 })
+
+// ---------- part 2: lingerie (Naughty List), beachwear (Beach day), party dresses (Party Edit) ----------
+// spec: docs/superpowers/specs/2026-11-20-christmas-stories-part2-design.md
+describe("Part 2 seasonal designs", () => {
+  const fs = require("fs") as typeof import("fs")
+  const path = require("path") as typeof import("path")
+
+  const DRESSES = "pcat_01KN5D9SQPS6KZE3V48DZNNZ5A"
+  const LINGERIE = "pcat_01KN5D9SVBWPSN8PB20JJFVDKF"
+  const PAJAMAS = "pcat_01KN5D9T7WN0556BHH2HTWR8VN"
+  const BEACHWEAR = "pcat_01KN5D9SJ4EV30MDR4MAR804Y7"
+  const BIKINI_SETS = "pcat_01KN5D9SN8MZ77P0PP1AV7GD6C"
+  const D5 = { planDate: "2026-12-05" }
+  const ADV5 = "Advent door 5 is open today on dollupboutique.com"
+
+  function piece(variants: SnapshotVariant[], over: Partial<ProductSnapshot> = {}): ProductSnapshot {
+    return snapshot({ name: "Lace Babydoll Lingerie", price_mur: 750, variants_in_stock: variants, variant_in_stock_count: variants.length, ...over })
+  }
+  const lingerie = (v: SnapshotVariant[], over: Partial<ProductSnapshot> = {}) =>
+    piece(v, { tags: ["collection30"], category_ids: [LINGERIE], ...over })
+  const beach = (v: SnapshotVariant[], over: Partial<ProductSnapshot> = {}) =>
+    piece(v, { name: "Cutout Ring One-Piece Swimsuit", price_mur: 1100, tags: ["collection30"], category_ids: [BEACHWEAR], ...over })
+  const party = (v: SnapshotVariant[], over: Partial<ProductSnapshot> = {}) =>
+    piece(v, { name: "Embellished Halter Slit Maxi Dress", price_mur: 1000, tags: ["party"], category_ids: [DRESSES], ...over })
+
+  const one = (id = "IS2521") => color(id, ["front", "back"], { sku: `${id}-S`, sizes: ["S", "M", "L"], color: "red" })
+  const frontOnly = (id = "IS2510") => color(id, ["front"], { sku: `${id}-S`, sizes: ["S", "M", "L"], color: "red" })
+  const two = () => [
+    color("pink", ["front", "back"], { sku: "IS2524-S-P", sizes: ["S", "M", "L"], color: "pink" }),
+    color("red", ["front"], { sku: "IS2524-S-R", sizes: ["S", "M"], color: "red" }),
+  ]
+  /** Two colour rows that share one photo list: there is no distinct second front. */
+  const shared = () => [
+    color("IS9", ["front"], { sku: "IS9-S-R", sizes: ["S"], color: "red" }),
+    color("IS9", ["front"], { sku: "IS9-S-B", sizes: ["M"], color: "black" }),
+  ]
+  const many = (n: number) => Array.from({ length: n }, (_, i) => color(`c${i}`, ["front"], { sku: `IS1-S-${i}`, sizes: ["S"], color: `colour ${i}` }))
+  const slugOf = (s: ProductSnapshot, ctx: { planDate: string } | undefined, slotIndex = 0, map?: Map<string, number>) =>
+    pickTemplate(s, slotIndex, map, ctx)!.template_slug
+  const onSale = { price_mur: 600, compare_at_price_mur: 900 }
+
+  describe("Naughty List (lingerie)", () => {
+    it("one colour → xmas-list with the front photo only, even when a back photo exists", () => {
+      const p = pickTemplate(lingerie([one()]), 0, undefined, D5)!
+      expect(p.template_slug).toBe("xmas-list")
+      expect(p.slot_inputs).toEqual({ front: "https://r2/IS2521.jpg" })
+      expect(p.text_overrides).toEqual({
+        product_name: "Lace Babydoll Lingerie",
+        price: "Rs.750",
+        size: "Size: S · M · L",
+        sku: "IS2521",
+        advent_line: ADV5,
+      })
+    })
+
+    it("two colours → xmas-list-duo with two fronts, no back, and each colour's own sizes", () => {
+      const p = pickTemplate(lingerie(two()), 0, undefined, D5)!
+      expect(p.template_slug).toBe("xmas-list-duo")
+      expect(p.slot_inputs).toEqual({ front_a: "https://r2/pink.jpg", front_b: "https://r2/red.jpg" })
+      expect(p.text_overrides).toMatchObject({ color_a_label: "pink", color_b_label: "red", size_a: "S · M · L", size_b: "S · M", sku: "IS2524", advent_line: ADV5 })
+    })
+
+    it("no distinct second front → the one-colour layout, never the same photo twice", () => {
+      expect(slugOf(lingerie(shared()), D5)).toBe("xmas-list")
+    })
+
+    it("25 Dec wishes a merry Christmas; 30 Nov and 26 Dec keep the normal designs", () => {
+      expect(pickTemplate(lingerie([one()]), 0, undefined, { planDate: "2026-12-25" })!.text_overrides.advent_line).toBe("Merry Christmas from Doll Up")
+      for (const d of ["2026-11-30", "2026-12-26"]) expect(slugOf(lingerie([one()]), { planDate: d })).not.toMatch(/^xmas-list/)
+    })
+
+    it("needs the collection30 tag and the Lingerie category itself (Pajamas is not in)", () => {
+      expect(slugOf(lingerie([one()], { tags: [] }), D5)).not.toMatch(/^xmas-list/)
+      expect(slugOf(lingerie([one()], { category_ids: [PAJAMAS] }), D5)).not.toMatch(/^xmas-list/)
+    })
+
+    it("on sale still wins, and 3+ colours keep the normal designs", () => {
+      expect(slugOf(lingerie([one()], onSale), D5)).toBe("on-sale")
+      expect(slugOf(lingerie(many(4)), D5)).not.toMatch(/^xmas-list/)
+    })
+
+    it("rotates the wine and blush tints and respects the daily limit", () => {
+      expect(slugOf(lingerie([one()]), D5, 0, new Map([["xmas-list", 1]]))).toBe("xmas-list-blush")
+      expect(slugOf(lingerie(two()), D5, 0, new Map([["xmas-list-duo", 1]]))).toBe("xmas-list-duo-blush")
+      expect(slugOf(lingerie([one()]), D5, 0, new Map([["xmas-list", 2], ["xmas-list-blush", 2]]))).not.toMatch(/^xmas-list/)
+    })
+  })
+
+  describe("Beach day (beachwear)", () => {
+    it("Beachwear, and a child category alone, → beach-postcard with the back in the life ring", () => {
+      const p = pickTemplate(beach([one("IS2508")]), 0, undefined, D5)!
+      expect(p.template_slug).toBe("beach-postcard")
+      expect(p.slot_inputs).toEqual({ front: "https://r2/IS2508.jpg", back: "https://r2/IS2508-b.jpg" })
+      expect(p.text_overrides).toEqual({
+        kicker: "Christmas is a",
+        product_name: "Cutout Ring One-Piece Swimsuit",
+        price: "Rs.1100",
+        size: "Size: S · M · L",
+        sku: "IS2508",
+        beach_line: ADV5,
+      })
+      expect(slugOf(beach([one("IS2503")], { category_ids: [BIKINI_SETS] }), D5)).toBe("beach-postcard")
+    })
+
+    it("no back photo → no back key (the ring is hidden)", () => {
+      expect(pickTemplate(beach([frontOnly()]), 0, undefined, D5)!.slot_inputs).toEqual({ front: "https://r2/IS2510.jpg" })
+    })
+
+    it("two colours → beach-duo; no distinct second front → beach-postcard", () => {
+      const p = pickTemplate(beach(two()), 0, undefined, D5)!
+      expect(p.template_slug).toBe("beach-duo")
+      expect(p.slot_inputs).toEqual({ front_a: "https://r2/pink.jpg", front_b: "https://r2/red.jpg", back: "https://r2/pink-b.jpg" })
+      expect(p.text_overrides).toMatchObject({ kicker: "Christmas is a", color_a_label: "pink", color_b_label: "red", size_a: "S · M · L", size_b: "S · M", beach_line: ADV5 })
+      expect(slugOf(beach(shared()), D5)).toBe("beach-postcard")
+    })
+
+    it("beach words by date: Christmas words until 25 Dec, summer words after, never a Christmas wish in January", () => {
+      const words = (d: string) => {
+        const t = pickTemplate(beach([one("IS2508")]), 0, undefined, { planDate: d })!.text_overrides
+        return [t.kicker, t.beach_line]
+      }
+      expect(words("2026-12-05")).toEqual(["Christmas is a", ADV5])
+      expect(words("2026-12-25")).toEqual(["Christmas is a", "Merry Christmas from Doll Up"])
+      for (const d of ["2026-12-26", "2027-01-15", "2027-02-28"]) expect(words(d)).toEqual(["Every day is a", "New in at dollupboutique.com"])
+    })
+
+    it("only from 1 Dec 2026 to 28 Feb 2027", () => {
+      for (const d of ["2026-11-30", "2027-03-01"]) expect(slugOf(beach([one("IS2508")]), { planDate: d })).not.toMatch(/^beach-/)
+    })
+
+    it("on sale still wins, and 3+ colours keep the normal designs", () => {
+      expect(slugOf(beach([one("IS2508")], onSale), D5)).toBe("on-sale")
+      expect(slugOf(beach(many(3)), D5)).not.toMatch(/^beach-/)
+    })
+
+    it("rotates the lagoon and sunset tints and respects the daily limit", () => {
+      expect(slugOf(beach([one("IS2508")]), D5, 0, new Map([["beach-postcard", 1]]))).toBe("beach-postcard-sunset")
+      expect(slugOf(beach([one("IS2508")]), D5, 0, new Map([["beach-postcard", 2], ["beach-postcard-sunset", 2]]))).not.toMatch(/^beach-/)
+    })
+  })
+
+  describe("Party Edit (dresses tagged party)", () => {
+    const AFTER = { planDate: "2026-12-27" }
+    const both = (v: SnapshotVariant[]) => party(v, { tags: ["collection30", "party"] })
+    const isXmasDress = (slug: string) => /^xmas-(bauble|two-gifts)/.test(slug)
+
+    it("one colour → party-edit with the back photo; two colours → party-edit-duo", () => {
+      const p = pickTemplate(party([one("IS2465")]), 0, undefined, AFTER)!
+      expect(p.template_slug).toBe("party-edit")
+      expect(p.slot_inputs).toEqual({ front: "https://r2/IS2465.jpg", back: "https://r2/IS2465-b.jpg" })
+      expect(p.text_overrides).toEqual({
+        product_name: "Embellished Halter Slit Maxi Dress",
+        price: "Rs.1000",
+        size: "Size: S · M · L",
+        sku: "IS2465",
+        party_line: "Order on dollupboutique.com",
+      })
+      const d = pickTemplate(party(two()), 0, undefined, AFTER)!
+      expect(d.template_slug).toBe("party-edit-duo")
+      expect(d.slot_inputs).toEqual({ front_a: "https://r2/pink.jpg", front_b: "https://r2/red.jpg", back: "https://r2/pink-b.jpg" })
+      expect(d.text_overrides).toMatchObject({ color_a_label: "pink", color_b_label: "red", party_line: "Order on dollupboutique.com" })
+      expect(slugOf(party(shared()), AFTER)).toBe("party-edit")
+    })
+
+    it("from 1 Dec 2026 with no end date", () => {
+      expect(slugOf(party([one("IS2465")]), { planDate: "2026-11-30" })).not.toMatch(/^party-/)
+      expect(slugOf(party([one("IS2465")]), { planDate: "2027-06-01" })).toBe("party-edit")
+    })
+
+    it("party tag outside Dresses: the piece keeps its own category's design", () => {
+      expect(slugOf(lingerie([one()], { tags: ["collection30", "party"] }), D5)).toBe("xmas-list")
+      expect(slugOf(beach([one("IS2508")], { tags: ["collection30", "party"] }), D5)).toBe("beach-postcard")
+    })
+
+    it("a piece that could be Christmas too: the first of the day is Party Edit, the next is Christmas", () => {
+      const map = new Map<string, number>()
+      const first = pickTemplate(both([one("IS2465")]), 0, map, D5)!
+      expect(first.template_slug).toBe("party-edit")
+      expect(first.text_overrides.party_line).toBe(ADV5)
+      map.set(first.template_slug, 1)
+      const second = pickTemplate(both([one("IS2459")]), 1, map, D5)!
+      expect(isXmasDress(second.template_slug)).toBe(true)
+      expect(second.text_overrides.advent_line).toBe(ADV5)
+    })
+
+    it("the same piece without a count map: even slot → Party Edit, odd slot → Christmas", () => {
+      expect(slugOf(both([one("IS2465")]), D5, 0)).toMatch(/^party-edit/)
+      expect(isXmasDress(slugOf(both([one("IS2465")]), D5, 1))).toBe(true)
+    })
+
+    it("an older party dress (not collection30) in December: Party Edit both times, the two tints", () => {
+      const map = new Map<string, number>()
+      const a = slugOf(party([one("IS2001")]), D5, 0, map)
+      map.set(a, 1)
+      const b = slugOf(party([one("IS2002")]), D5, 1, map)
+      expect([a, b]).toEqual(["party-edit", "party-edit-champagne"])
+    })
+
+    it("when both Party Edit tints are at the limit, a piece that could be Christmas gets Christmas", () => {
+      const full = new Map([["party-edit", 2], ["party-edit-champagne", 2]])
+      expect(isXmasDress(slugOf(both([one("IS2465")]), D5, 0, full))).toBe(true)
+      expect(slugOf(party([one("IS2465")]), D5, 0, full)).not.toMatch(/^party-/)
+    })
+
+    it("on sale still wins, and 3+ colours keep the normal designs", () => {
+      expect(slugOf(party([one("IS2465")], onSale), AFTER)).toBe("on-sale")
+      expect(slugOf(party(many(3)), AFTER)).not.toMatch(/^party-/)
+    })
+  })
+
+  describe("all three", () => {
+    const LONG = "Embroidered Mesh Long-Sleeve Maxi Party Dress With Bow"
+    const D24 = { planDate: "2026-12-24" }
+    const picks: Array<[string, () => ReturnType<typeof pickTemplate>]> = [
+      ["xmas-list", () => pickTemplate(lingerie([one()], { name: LONG }), 0, undefined, D24)],
+      ["xmas-list-blush", () => pickTemplate(lingerie([one()], { name: LONG }), 0, new Map([["xmas-list", 1]]), D24)],
+      ["xmas-list-duo", () => pickTemplate(lingerie(two(), { name: LONG }), 0, undefined, D24)],
+      ["xmas-list-duo-blush", () => pickTemplate(lingerie(two(), { name: LONG }), 0, new Map([["xmas-list-duo", 1]]), D24)],
+      ["beach-postcard", () => pickTemplate(beach([one()], { name: LONG }), 0, undefined, D24)],
+      ["beach-postcard-sunset", () => pickTemplate(beach([one()], { name: LONG }), 0, new Map([["beach-postcard", 1]]), D24)],
+      ["beach-duo", () => pickTemplate(beach(two(), { name: LONG }), 0, undefined, D24)],
+      ["beach-duo-sunset", () => pickTemplate(beach(two(), { name: LONG }), 0, new Map([["beach-duo", 1]]), D24)],
+      ["party-edit", () => pickTemplate(party([one()], { name: LONG }), 0, undefined, D24)],
+      ["party-edit-champagne", () => pickTemplate(party([one()], { name: LONG }), 0, new Map([["party-edit", 1]]), D24)],
+      ["party-edit-duo", () => pickTemplate(party(two(), { name: LONG }), 0, undefined, D24)],
+      ["party-edit-duo-champagne", () => pickTemplate(party(two(), { name: LONG }), 0, new Map([["party-edit-duo", 1]]), D24)],
+    ]
+
+    it.each(picks)("%s: every text value fits its max_chars and every key exists in the template", (slug, pick) => {
+      const p = pick()!
+      expect(p.template_slug).toBe(slug)
+      const meta = JSON.parse(fs.readFileSync(path.join(__dirname, "../../../story-templates", slug, "meta.json"), "utf8")) as {
+        slots: Array<{ id: string }>
+        text_overrides: Array<{ id: string; max_chars: number }>
+      }
+      const limits = new Map(meta.text_overrides.map((o) => [o.id, o.max_chars]))
+      for (const [key, value] of Object.entries(p.text_overrides)) {
+        expect(limits.has(key)).toBe(true)
+        expect(value.length).toBeLessThanOrEqual(limits.get(key)!)
+      }
+      // every text field of the template is filled, so no placeholder ("Rs.0", "IS0000") can show
+      expect(Object.keys(p.text_overrides).sort()).toEqual(meta.text_overrides.map((o) => o.id).sort())
+      const slotIds = new Set(meta.slots.map((s) => s.id))
+      for (const key of Object.keys(p.slot_inputs)) expect(slotIds.has(key)).toBe(true)
+    })
+
+    it("a snapshot stored before tags and categories were kept gets the normal designs and does not throw", () => {
+      const old = snapshot({ name: "Old Piece", variants_in_stock: [one()], variant_in_stock_count: 1 })
+      for (const d of ["2026-12-05", "2027-01-15"]) expect(slugOf(old, { planDate: d })).not.toMatch(/^(xmas-list|beach-|party-)/)
+    })
+  })
+})

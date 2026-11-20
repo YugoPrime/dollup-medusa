@@ -1,10 +1,22 @@
 import { classifyImageKind } from "../stories/image-kind"
 import type { ProductSnapshot, SnapshotVariant } from "../stories/snapshot"
 import {
+  BEACH_ONE_ROTATION,
+  BEACH_TWO_ROTATION,
+  LIST_ONE_ROTATION,
+  LIST_TWO_ROTATION,
+  PARTY_ONE_ROTATION,
+  PARTY_TWO_ROTATION,
   XMAS_ONE_COLOR_ROTATION,
   XMAS_TWO_COLOR_ROTATION,
   adventLineFor,
+  beachKickerFor,
+  beachLineFor,
+  isBeachPiece,
   isChristmasPiece,
+  isNaughtyPiece,
+  isPartyPiece,
+  partyLineFor,
 } from "./christmas"
 
 export type PickedRender = {
@@ -463,11 +475,18 @@ function buildTextOverrides(
       if (sku) out.sku = sku
       return out
     }
-    // Christmas 2026 (collection30 dresses, 1–25 Dec). pickTemplate adds the
-    // date-dependent advent_line. sku is always set: an empty code beats the
-    // template's IS0000 placeholder.
+    // Seasonal designs: Christmas dresses (xmas-bauble, xmas-two-gifts), lingerie
+    // (xmas-list), beachwear (beach-*) and party dresses (party-edit). pickTemplate
+    // adds the date-dependent lines (advent_line; kicker + beach_line; party_line).
+    // sku is always set: an empty code beats the template's IS0000 placeholder.
     case "xmas-bauble":
-    case "xmas-bauble-cream": {
+    case "xmas-bauble-cream":
+    case "xmas-list":
+    case "xmas-list-blush":
+    case "beach-postcard":
+    case "beach-postcard-sunset":
+    case "party-edit":
+    case "party-edit-champagne": {
       out.product_name = productNameLabel(snapshot, 40)
       out.price = price
       out.size = collectSizes(snapshot, 28)
@@ -475,7 +494,13 @@ function buildTextOverrides(
       return out
     }
     case "xmas-two-gifts":
-    case "xmas-two-gifts-cream": {
+    case "xmas-two-gifts-cream":
+    case "xmas-list-duo":
+    case "xmas-list-duo-blush":
+    case "beach-duo":
+    case "beach-duo-sunset":
+    case "party-edit-duo":
+    case "party-edit-duo-champagne": {
       const colors = snapshot.variants_in_stock
       out.product_name = productNameLabel(snapshot, 40)
       out.price = price
@@ -527,13 +552,25 @@ function christmasTint(
   return pickedSoFar ? leastUsed(open, pickedSoFar) : rotation[slotIndex % rotation.length]
 }
 
+/** One seasonal family: its one-colour and two-colour tints, and whether its layouts show a back photo. */
+type SeasonalFamily = { one: readonly string[]; two: readonly string[]; withBack: boolean }
+
+const XMAS_DRESS: SeasonalFamily = { one: XMAS_ONE_COLOR_ROTATION, two: XMAS_TWO_COLOR_ROTATION, withBack: true }
+/** Lingerie shows front photos only: its back photos never go in this design (spec part 2, §5.3). */
+const NAUGHTY_LIST: SeasonalFamily = { one: LIST_ONE_ROTATION, two: LIST_TWO_ROTATION, withBack: false }
+const BEACH_DAY: SeasonalFamily = { one: BEACH_ONE_ROTATION, two: BEACH_TWO_ROTATION, withBack: true }
+const PARTY: SeasonalFamily = { one: PARTY_ONE_ROTATION, two: PARTY_TWO_ROTATION, withBack: true }
+
 /**
- * Christmas layouts for a piece with 1–2 colours: two named colours with
- * distinct fronts → xmas-two-gifts; otherwise xmas-bauble on the lead colour.
- * The back photo goes in the bauble only when there is one (no back → the
- * template hides the bauble). The caller adds advent_line.
+ * A seasonal layout for a piece with 1–2 colours: two named colours with
+ * distinct fronts → the family's two-colour layout; otherwise its one-colour
+ * layout on the lead colour. The back photo is passed only when the family
+ * shows one and the piece has one (no back → the template hides its frame).
+ * Null when both tints of the needed layout are at today's cap. The caller
+ * adds the date-dependent lines.
  */
-function pickChristmas(
+function pickSeasonal(
+  family: SeasonalFamily,
   snapshot: ProductSnapshot,
   leadFront: string,
   slotIndex: number,
@@ -543,10 +580,10 @@ function pickChristmas(
   if (colors.length === 2 && colorLabel(colors[0], 18) && colorLabel(colors[1], 18)) {
     const b = pickFront(colors[1], new Set([leadFront]))
     if (b) {
-      const slug = christmasTint(XMAS_TWO_COLOR_ROTATION, slotIndex, pickedSoFar)
+      const slug = christmasTint(family.two, slotIndex, pickedSoFar)
       if (!slug) return null
       const used = new Set([leadFront, b])
-      const back = pickBack(colors[0], used) ?? pickBackFromAnyOther(colors, 0, used)
+      const back = family.withBack ? pickBack(colors[0], used) ?? pickBackFromAnyOther(colors, 0, used) : null
       return {
         template_slug: slug,
         slot_inputs: { front_a: leadFront, front_b: b, ...(back ? { back } : {}) },
@@ -554,14 +591,68 @@ function pickChristmas(
       }
     }
   }
-  const slug = christmasTint(XMAS_ONE_COLOR_ROTATION, slotIndex, pickedSoFar)
+  const slug = christmasTint(family.one, slotIndex, pickedSoFar)
   if (!slug) return null
-  const back = pickBack(colors[0], new Set([leadFront]))
+  const back = family.withBack ? pickBack(colors[0], new Set([leadFront])) : null
   return {
     template_slug: slug,
     slot_inputs: { front: leadFront, ...(back ? { back } : {}) },
     text_overrides: buildTextOverrides(slug, snapshot),
   }
+}
+
+/** How many Party Edit stories today's plan already holds, across both layouts and tints. */
+function partyCount(pickedSoFar: Map<string, number>): number {
+  return [...PARTY_ONE_ROTATION, ...PARTY_TWO_ROTATION].reduce((n, slug) => n + countOf(pickedSoFar, slug), 0)
+}
+
+/**
+ * The seasonal design for a piece, or null to fall through to the normal flow.
+ * Called only when at least one seasonal rule matches and the piece is not on
+ * sale. 3+ colours always fall through.
+ *
+ * A dress that is both a Christmas piece and a party piece (1–25 Dec) gets the
+ * Party Edit when it is its turn, else the Christmas design, so the day's two
+ * dress stories differ. "Its turn": no Party Edit picked yet today; without a
+ * count map (admin "Auto render"), an even slot index. If the chosen design's
+ * tints are at the cap, the other one is tried.
+ */
+function pickSeasonalDesign(
+  snapshot: ProductSnapshot,
+  leadFront: string,
+  slotIndex: number,
+  pickedSoFar: Map<string, number> | undefined,
+  planDate: string,
+): PickedRender | null {
+  if (snapshot.variants_in_stock.length >= 3) return null
+
+  const withLines = (p: PickedRender | null, lines: Record<string, string>): PickedRender | null => {
+    if (p) Object.assign(p.text_overrides, lines)
+    return p
+  }
+  const christmas = () =>
+    withLines(pickSeasonal(XMAS_DRESS, snapshot, leadFront, slotIndex, pickedSoFar), { advent_line: adventLineFor(planDate) })
+  const partyEdit = () =>
+    withLines(pickSeasonal(PARTY, snapshot, leadFront, slotIndex, pickedSoFar), { party_line: partyLineFor(planDate) })
+
+  const isXmas = isChristmasPiece(snapshot, planDate)
+  const isParty = isPartyPiece(snapshot, planDate)
+  if (isXmas && isParty) {
+    const partyTurn = pickedSoFar ? partyCount(pickedSoFar) === 0 : slotIndex % 2 === 0
+    return partyTurn ? partyEdit() ?? christmas() : christmas() ?? partyEdit()
+  }
+  if (isParty) return partyEdit()
+  if (isXmas) return christmas()
+  if (isNaughtyPiece(snapshot, planDate)) {
+    return withLines(pickSeasonal(NAUGHTY_LIST, snapshot, leadFront, slotIndex, pickedSoFar), { advent_line: adventLineFor(planDate) })
+  }
+  if (isBeachPiece(snapshot, planDate)) {
+    return withLines(pickSeasonal(BEACH_DAY, snapshot, leadFront, slotIndex, pickedSoFar), {
+      kicker: beachKickerFor(planDate),
+      beach_line: beachLineFor(planDate),
+    })
+  }
+  return null
 }
 
 /**
@@ -576,10 +667,13 @@ function pickChristmas(
  *   - lifestyle-overlay is the only template that consumes a real shot.
  *
  * Decision order:
- *   0. Christmas (ctx.planDate 1–25 Dec 2026, collection30 tag, Dresses — see
- *      christmas.ts): on sale → "on-sale"; 1–2 colours → xmas-bauble /
- *      xmas-two-gifts (blush or cream, capped); 3+ colours fall through. Runs
- *      ahead of the daily cutout guarantee.
+ *   0. Seasonal designs (ctx.planDate, tag and category — see christmas.ts):
+ *      Christmas dresses (xmas-bauble / xmas-two-gifts, 1–25 Dec), lingerie
+ *      (xmas-list*, 1–25 Dec, front photos only), beachwear (beach-*, 1 Dec to
+ *      28 Feb) and party dresses (party-edit*, tag `party`, from 1 Dec). On sale
+ *      → "on-sale"; 1–2 colours → the family's layout (two tints, capped);
+ *      3+ colours fall through. A dress that is both Christmas and party
+ *      alternates. Runs ahead of the daily cutout guarantee.
  *   1. compare_at_price set + above current price → "on-sale" (exempt from cap)
  *   2. 3+ colors with backs → "product-3colors" (exempt from cap — only
  *      template that can show 3 colors at once)
@@ -614,19 +708,22 @@ export function pickTemplate(
   const leadFront = pickFront(colors[0])
   if (!leadFront) return null
 
-  // Christmas 2026: a collection30 piece in Dresses, 1–25 Dec (MU plan date),
-  // gets a Christmas template. Runs ahead of the cutout guarantee and every
-  // other branch; on sale still wins, and 3+ colours keep the normal layouts.
-  // Returns null (falls through) when both tints are at today's cap.
-  if (ctx?.planDate && isChristmasPiece(snapshot, ctx.planDate)) {
+  // Seasonal designs (christmas.ts), by MU plan date, tag and category:
+  // Christmas dresses and lingerie (1–25 Dec), beachwear (1 Dec–28 Feb), and
+  // party dresses (from 1 Dec). They run ahead of the cutout guarantee and
+  // every other branch; on sale still wins, and 3+ colours keep the normal
+  // layouts. A null (both tints at today's cap) falls through.
+  const planDate = ctx?.planDate
+  if (
+    planDate &&
+    (isChristmasPiece(snapshot, planDate) ||
+      isPartyPiece(snapshot, planDate) ||
+      isNaughtyPiece(snapshot, planDate) ||
+      isBeachPiece(snapshot, planDate))
+  ) {
     if (isOnSale(snapshot)) return onSalePick(snapshot, leadFront)
-    if (colors.length < 3) {
-      const xmas = pickChristmas(snapshot, leadFront, slotIndex, pickedSoFar)
-      if (xmas) {
-        xmas.text_overrides.advent_line = adventLineFor(ctx.planDate)
-        return xmas
-      }
-    }
+    const seasonal = pickSeasonalDesign(snapshot, leadFront, slotIndex, pickedSoFar, planDate)
+    if (seasonal) return seasonal
   }
 
   // Daily cutout guarantee — runs BEFORE every other branch, but ONLY for
