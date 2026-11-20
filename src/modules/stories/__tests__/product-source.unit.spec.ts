@@ -223,6 +223,68 @@ describe("toProductLike", () => {
     ])
   })
 
+  describe("two-word colours", () => {
+    // The sourcing uploader (lib/sourcing/r2-upload.ts) lower-cases file names
+    // and turns spaces into "_": "IS2478-light brown.jpg" is stored as
+    // "is2478-light_brown.jpg". Seen on collection30 (IS2450, IS2478, IS2480).
+    const variant = (id: string, colour: string) => ({
+      id,
+      sku: `IS2478-S-${id}`,
+      title: `S / ${colour}`,
+      manage_inventory: true,
+      inventory_items: [
+        { required_quantity: 1, inventory: { location_levels: [{ stocked_quantity: 2, reserved_quantity: 0 }] } },
+      ],
+      options: [
+        { value: colour, option: { title: "Color" } },
+        { value: "S", option: { title: "Size" } },
+      ],
+      calculated_price: { calculated_amount: 1100, currency_code: "mur" },
+    })
+    const product = (images: string[], colours: string[]) => ({
+      id: "prod_is2478",
+      title: "Ribbed Knit Midi Dress",
+      handle: "is2478",
+      created_at: "2026-11-25T00:00:00Z",
+      metadata: null,
+      images: images.map((url) => ({ url })),
+      variants: colours.map((c, i) => variant(`v${i}`, c)),
+    })
+
+    it("matches the uploader's light_brown file names to 'Light Brown'", () => {
+      const out = toProductLike(
+        product(
+          [
+            "https://cdn/sourcing/d/f7/is2478-dark_brown.jpg",
+            "https://cdn/sourcing/d/6b/is2478-light_brown.jpg",
+            "https://cdn/products/is2478-light_brown-b.jpg",
+          ],
+          ["Light Brown", "Dark Brown"],
+        ),
+      )
+      expect(out.variants[0].images.map((i) => i.url)).toEqual([
+        "https://cdn/sourcing/d/6b/is2478-light_brown.jpg",
+        "https://cdn/products/is2478-light_brown-b.jpg",
+      ])
+      expect(out.variants[1].images.map((i) => i.url)).toEqual(["https://cdn/sourcing/d/f7/is2478-dark_brown.jpg"])
+    })
+
+    it("matches a file name that kept its space, URL-encoded", () => {
+      const out = toProductLike(
+        product(["https://cdn/IS2478-light%20brown.jpg", "https://cdn/IS2478-dark%20brown.jpg"], ["Light Brown", "Dark Brown"]),
+      )
+      expect(out.variants[0].images.map((i) => i.url)).toEqual(["https://cdn/IS2478-light%20brown.jpg"])
+    })
+
+    it("never gives 'Red' the photos of 'Rose Red'", () => {
+      const out = toProductLike(
+        product(["https://cdn/is2450-rose_red.jpg", "https://cdn/is2450-red.jpg"], ["Red", "Rose Red"]),
+      )
+      expect(out.variants[0].images.map((i) => i.url)).toEqual(["https://cdn/is2450-red.jpg"])
+      expect(out.variants[1].images.map((i) => i.url)).toEqual(["https://cdn/is2450-rose_red.jpg"])
+    })
+  })
+
   it("falls back to the full image list when the variant's color isn't found in any filename", () => {
     // Older products that pre-date the color-encoded filename convention
     // shouldn't lose all images — the picker would skip the slot. Falling
