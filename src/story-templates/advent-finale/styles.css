@@ -1,0 +1,47 @@
+/* advent-finale: the Door 24 story, posted 00:05 MU on 24 Dec in place of advent-door
+ * (part 2 mockup, section 1, card B, "the tree of doors"). 12 s. The 24 doors are
+ * stacked as a tree and open 1 to 23, then door 24 opens under a gold star.
+ * Shared look in ../_brand/christmas.css. No offer text, ever. */
+
+.xm-rays { top: 454px; --rt: 3.5s; width: 1900px; height: 1900px; margin: -950px 0 0 -950px;
+  background: repeating-conic-gradient(from 0deg, rgba(212,168,83,0) 0deg 7deg, rgba(212,168,83,.26) 7deg 15deg); }
+
+/* the tree: each tile carries --dl, the moment it opens */
+.tree { position: absolute; z-index: 2; top: 372px; left: 0; right: 0; }
+.trow { display: flex; justify-content: center; gap: 12px; margin-bottom: 12px; }
+.dr { position: relative; width: 108px; height: 108px; border-radius: 20px; overflow: hidden; background: linear-gradient(160deg, #FBF1EE 0%, var(--xm-blush) 100%); box-shadow: inset 0 0 0 2px rgba(198,74,54,.07), 0 8px 16px rgba(168,65,47,.12); animation: fin-pop .4s ease-out var(--dl) both; }
+.dr .rv, .dr .rh, .dr .op { position: absolute; display: block; }
+.dr .rv { z-index: 1; top: 0; bottom: 0; left: 50%; width: 20px; margin-left: -10px; background: var(--xm-satin-v); animation: fin-ribOut .25s ease-in var(--dl) both; }
+.dr .rh { z-index: 1; left: 0; right: 0; top: 50%; height: 20px; margin-top: -10px; background: var(--xm-satin-h); animation: fin-ribOut .25s ease-in var(--dl) both; }
+.dr .op { z-index: 2; inset: 0; border-radius: 20px; background: radial-gradient(80% 70% at 50% 50%, #FFF6DF 0%, #F5DDAB 55%, #E3BD72 100%); box-shadow: inset 0 0 0 3px rgba(212,168,83,.8); opacity: 0; animation: xm-raysIn .35s ease-out var(--dl) both; }
+.dr .n { position: absolute; z-index: 3; left: 50%; top: 50%; width: 56px; height: 56px; margin: -28px 0 0 -28px; border-radius: 50%; background: var(--xm-cream); color: var(--xm-coral-dk); font-family: "Playfair Display", serif; font-weight: 700; font-size: 31px; display: flex; align-items: center; justify-content: center; box-shadow: 0 3px 8px rgba(80,20,12,.16); }
+.dr.top { width: 164px; height: 164px; border-radius: 28px; box-shadow: inset 0 0 0 4px rgba(212,168,83,.8), 0 12px 24px rgba(168,65,47,.18); }
+.dr.top .rv { width: 30px; margin-left: -15px; background: var(--xm-gold-v); }
+.dr.top .rh { height: 30px; margin-top: -15px; background: var(--xm-gold-h); }
+.dr.top .op { border-radius: 28px; }
+.dr.top .n { width: 96px; height: 96px; margin: -48px 0 0 -48px; font-size: 54px; box-shadow: 0 0 0 4px var(--xm-gold), 0 4px 10px rgba(80,20,12,.2); }
+.trunk .dr { background: linear-gradient(160deg, #F6E6DF 0%, #EACFC6 100%); }
+
+/* door 24: the bow flies off, a glow, a burst, and the star lands */
+.tbow { position: absolute; z-index: 4; left: 390px; top: 242px; width: 300px; height: 200px; transform: scale(.6); }
+.tbow .xm-bow { animation: xm-bowOff .6s cubic-bezier(.5,-.4,.7,1) 3.05s both; }
+.tglow { position: absolute; z-index: 1; left: 250px; top: 164px; width: 580px; height: 580px; border-radius: 50%; background: radial-gradient(circle, rgba(237,209,143,1) 0%, rgba(212,168,83,.5) 35%, rgba(212,168,83,0) 68%); opacity: 0; animation: xm-glowIn 1s ease-out 3.3s both; }
+.tstar { position: absolute; z-index: 5; left: 465px; top: 244px; --s: 150px; background: linear-gradient(160deg, #F8E7B5, #D4A853 60%, #A8812F); opacity: 0; filter: drop-shadow(0 8px 14px rgba(120,80,10,.35)); animation: fin-star .9s cubic-bezier(.3,1.5,.5,1) 3.5s both, xm-pulse 1.8s ease-in-out 4.5s infinite; }
+.tspk { position: absolute; z-index: 5; left: 540px; top: 454px; --s: 54px; opacity: 0; animation: xm-burst 1.4s ease-out 3.4s both; }
+
+/* the words: three states in the same place */
+.fin-s { position: absolute; left: 0; right: 0; top: 1338px; }
+.fin-s .xm-disp { font-size: 118px; }
+.fin-s .xm-sub { margin-top: 22px; }
+.fin-s.s3 .xm-disp { font-size: 108px; padding-top: 10px; }
+.fin-s.s1 { animation: xm-rise .7s ease-out .3s both, xm-out .4s ease-in 3.3s forwards; }
+.fin-s.s2 { animation: xm-rise .7s ease-out 3.9s both, xm-out .4s ease-in 8.3s forwards; }
+.fin-s.s3 { animation: xm-rise .8s ease-out 8.8s both; }
+.fin-url { position: absolute; left: 0; right: 0; top: 1556px; text-align: center; }
+.fin-url .xm-url { font-size: 46px; padding: 26px 54px; box-shadow: 0 14px 30px rgba(80,20,12,.3); animation: xm-rise .6s ease-out 4.4s both, xm-pulse 1.6s ease-in-out 5.3s infinite; }
+.fin-foot { position: absolute; left: 0; right: 0; top: 1716px; animation: xm-rise .6s ease-out 4.8s both; }
+.fin-x { position: absolute; left: 0; right: 0; top: 1776px; font-family: "Playfair Display", serif; font-style: italic; font-weight: 500; font-size: 42px; color: var(--xm-coral-dk); text-align: center; animation: xm-rise .6s ease-out 4.8s both; }
+
+@keyframes fin-pop { 0% { transform: scale(1); } 45% { transform: scale(1.16); } 100% { transform: scale(1); } }
+@keyframes fin-ribOut { to { opacity: 0; } }
+@keyframes fin-star { from { opacity: 0; transform: scale(.1) rotate(-90deg); } to { opacity: 1; transform: none; } }
