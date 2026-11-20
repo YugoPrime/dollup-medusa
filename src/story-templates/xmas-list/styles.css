@@ -1,0 +1,67 @@
+/* xmas-list: one colour, wine tint, for a collection30 lingerie piece, 1–25 Dec (part 2 mockup, section 2,
+ * "The Naughty List"). Front photos only. Shared look in ../_brand/christmas.css.
+ * The tints share one index.html; this file's variables are the tint. */
+
+.xm-canvas {
+  --nl-text: #FFF7EF; --nl-star: var(--xm-gold-lt);
+  --nl-banner-bg: var(--xm-gold-h); --nl-banner-text: #3A0B14;
+  --nl-mat: #FBEFE4; --nl-arch-shadow: 0 30px 60px rgba(0,0,0,.45); --nl-line: var(--xm-gold-lt);
+  --nl-price: var(--xm-gold-lt); --nl-pill-bg: #FFF7EF; --nl-pill-text: #3A0B14; --nl-sku: rgba(255,247,239,.62);
+  --nl-cta-bg: var(--xm-gold-h); --nl-cta-text: #3A0B14; --nl-cta-shadow: 0 16px 34px rgba(0,0,0,.4);
+  --nl-foot: rgba(255,247,239,.8); --nl-rib: var(--xm-gold-v);
+  background: radial-gradient(120% 65% at 50% 20%, #7C1D2D 0%, #5A1220 46%, #2E070F 100%);
+}
+/* the bow is gold on wine (same markup as the blush tint) */
+.nl-bow .xm-bow .t { background: linear-gradient(90deg, #A8812F, #D4A853 60%, #F3DFA6); }
+.nl-bow .xm-bow .lp.a { background: radial-gradient(70% 70% at 35% 35%, #F8E7B5, #D4A853 55%, #A8812F 100%); }
+.nl-bow .xm-bow .lp.b { background: radial-gradient(70% 70% at 65% 35%, #F8E7B5, #D4A853 55%, #A8812F 100%); }
+.nl-bow .xm-bow .lp::after { background: rgba(110,78,18,.34); }
+.nl-bow .xm-bow .k { background: linear-gradient(180deg, #E2BD6C 0%, #A8812F 100%); box-shadow: 0 6px 12px rgba(80,50,12,.3); }
+
+.xm-star, .xm-spark { background: var(--nl-star); }
+
+.nl-banner { position: absolute; z-index: 3; top: 232px; left: 0; right: 0; text-align: center; }
+.nl-banner span { display: inline-block; background: var(--nl-banner-bg); color: var(--nl-banner-text); font-weight: 700; font-size: 32px; letter-spacing: .26em; text-transform: uppercase; padding: 22px 76px; clip-path: polygon(0 0, 100% 0, 95% 50%, 100% 100%, 0 100%, 5% 50%); animation: xm-rise .6s ease-out .1s both; }
+
+/* the product photo in an arch: visible from frame 0, zoom only. Front photos only:
+ * lingerie back photos never go in this design (spec part 2, section 5.3) */
+.nl-arch { position: absolute; z-index: 1; background: var(--nl-mat); border-style: solid; border-color: var(--nl-mat); box-shadow: var(--nl-arch-shadow); }
+.nl-arch::before { content: ''; position: absolute; border: 3px solid var(--nl-line); }
+.nl-arch .pclip { position: absolute; inset: 0; overflow: hidden; }
+.nl-arch .pclip img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 22%; display: block; animation: xm-zoomSlow 7s ease-out both; }
+
+/* Santa's list: a gift tag; the tick on "Naughty" draws itself */
+.nl-tag { position: absolute; z-index: 5; width: 276px; height: 336px; padding: 76px 0 0 34px; border-radius: 26px; background: linear-gradient(160deg, #FFFDF9, #F6ECE4); box-shadow: inset 0 0 0 3px var(--xm-gold), 0 18px 34px rgba(60,10,10,.3); color: var(--xm-ink); }
+.nl-tag .hole { position: absolute; display: block; left: 50%; top: 22px; width: 34px; height: 34px; margin-left: -17px; border-radius: 50%; border: 5px solid var(--xm-gold); background: rgba(90,18,32,.16); }
+.nl-tag .ttl { font-weight: 700; font-size: 21px; letter-spacing: .2em; text-transform: uppercase; color: var(--xm-muted); margin-bottom: 20px; }
+.nl-tag .row { display: flex; align-items: center; gap: 18px; font-family: "Playfair Display", serif; font-style: italic; font-weight: 500; font-size: 50px; line-height: 1; color: #B8A3A3; margin-bottom: 22px; }
+.nl-tag .row.on { color: var(--xm-ink); }
+.nl-tag .box { position: relative; display: block; flex: none; width: 46px; height: 46px; border-radius: 9px; border: 4px solid #CDB9B9; }
+.nl-tag .row.on .box { border-color: var(--xm-coral-dk); }
+.nl-tag .box svg { position: absolute; left: -4px; top: -16px; width: 62px; height: 62px; overflow: visible; }
+.nl-tag .box path { fill: none; stroke: var(--xm-coral); stroke-width: 8; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; stroke-dashoffset: 1; animation: nl-tick .45s ease-out 1.45s forwards; }
+.nl-tag .sig { font-family: "Playfair Display", serif; font-style: italic; font-weight: 500; font-size: 28px; color: var(--xm-coral-dk); margin-top: 4px; }
+
+/* text block */
+.txt { position: absolute; left: 60px; right: 60px; display: flex; flex-direction: column; align-items: center; }
+.pname { font-size: 66px; line-height: 1.04; text-wrap: balance; color: var(--nl-text); animation: xm-rise .6s ease-out 1.0s both; }
+.prow { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; column-gap: 34px; row-gap: 12px; animation: xm-rise .6s ease-out 1.25s both; }
+.price { font-family: "Playfair Display", serif; font-weight: 700; font-size: 86px; color: var(--nl-price); }
+.size { background: var(--nl-pill-bg); color: var(--nl-pill-text); font-weight: 700; font-size: 28px; letter-spacing: .12em; text-transform: uppercase; padding: 14px 30px; border-radius: 999px; white-space: nowrap; }
+.sku { font-weight: 600; font-size: 26px; letter-spacing: .08em; color: var(--nl-sku); white-space: nowrap; }
+.cta { text-align: center; margin-top: 6px; }
+.cta span { display: inline-block; background: var(--nl-cta-bg); color: var(--nl-cta-text); font-weight: 700; font-size: 34px; letter-spacing: .16em; text-transform: uppercase; padding: 30px 62px; border-radius: 999px; box-shadow: var(--nl-cta-shadow); animation: xm-rise .6s ease-out 1.5s both, xm-pulse 2.2s ease-in-out 2.4s infinite; }
+.advf { font-size: 29px; margin-top: 2px; color: var(--nl-foot); animation: xm-rise .6s ease-out 1.8s both; }
+
+@keyframes nl-tick { to { stroke-dashoffset: 0; } }
+
+/* one colour: a wide arch, the tag on its right shoulder, a bow on its foot */
+.nl-arch { top: 372px; left: 130px; width: 820px; height: 890px; border-radius: 410px 410px 36px 36px; border-width: 14px; }
+.nl-arch::before { inset: -36px; border-radius: 446px 446px 60px 60px; }
+.nl-arch .pclip { border-radius: 396px 396px 22px 22px; }
+.nl-tag { left: 748px; top: 322px; transform: rotate(8deg); transform-origin: 50% 6%; animation: nl-tagIn .8s cubic-bezier(.3,1.4,.5,1) .5s both, nl-swing 3.4s ease-in-out 1.4s infinite; }
+.nl-bow { position: absolute; z-index: 4; left: 390px; top: 1166px; width: 300px; height: 200px; transform: scale(.72); }
+.txt { top: 1356px; gap: 22px; }
+
+@keyframes nl-tagIn { from { opacity: 0; transform: translateY(-120px) rotate(-10deg); } to { opacity: 1; transform: rotate(8deg); } }
+@keyframes nl-swing { 0%, 100% { transform: rotate(8deg); } 50% { transform: rotate(3deg); } }

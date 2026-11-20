@@ -90,6 +90,10 @@ describe("template-loader", () => {
       "swipe-through-2color",
       "xmas-bauble",
       "xmas-bauble-cream",
+      "xmas-list",
+      "xmas-list-blush",
+      "xmas-list-duo",
+      "xmas-list-duo-blush",
       "xmas-two-gifts",
       "xmas-two-gifts-cream",
     ])
