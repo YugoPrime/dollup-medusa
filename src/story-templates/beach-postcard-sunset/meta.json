@@ -21,7 +21,7 @@
   "text_overrides": [
     {
       "id": "kicker",
-      "default": "Christmas is a",
+      "default": "Every day is a",
       "max_chars": 16
     },
     {

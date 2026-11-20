@@ -119,7 +119,9 @@ function matchesRule(rule: SeasonRule, snapshot: ProductSnapshot, planDate?: str
   if (!planDate || !ISO_DATE.test(planDate)) return false
   if (planDate < rule.from || (rule.until !== undefined && planDate > rule.until)) return false
   const ids = snapshot.category_ids ?? []
-  return (snapshot.tags ?? []).includes(rule.tag) && rule.categoryIds.some((id) => ids.includes(id))
+  // `party` is typed by hand in the admin, often on a phone: "Party" or a stray space still counts
+  const tags = (snapshot.tags ?? []).map((t) => t.trim().toLowerCase())
+  return tags.includes(rule.tag) && rule.categoryIds.some((id) => ids.includes(id))
 }
 
 export function isNaughtyPiece(snapshot: ProductSnapshot, planDate?: string): boolean {

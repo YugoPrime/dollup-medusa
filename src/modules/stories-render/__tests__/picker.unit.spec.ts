@@ -2170,3 +2170,27 @@ describe("Part 2 seasonal designs", () => {
     })
   })
 })
+
+// final review, part 2: `party` is typed by hand in the admin, often on a phone
+describe("Part 2: a hand-typed tag still counts", () => {
+  const DRESSES = "pcat_01KN5D9SQPS6KZE3V48DZNNZ5A"
+  const LINGERIE = "pcat_01KN5D9SVBWPSN8PB20JJFVDKF"
+  const one = (id: string) => color(id, ["front", "back"], { sku: `${id}-S`, sizes: ["S", "M"], color: "black" })
+
+  it('"Party" with a capital letter or stray spaces is the party tag', () => {
+    for (const tag of ["Party", " party ", "PARTY"]) {
+      const s = snapshot({ price_mur: 1000, variants_in_stock: [one("IS2465")], variant_in_stock_count: 1, tags: [tag], category_ids: [DRESSES] })
+      expect(pickTemplate(s, 0, undefined, { planDate: "2026-12-27" })!.template_slug).toBe("party-edit")
+    }
+  })
+
+  it('"Collection30" with a capital letter still gets the lingerie design', () => {
+    const s = snapshot({ price_mur: 750, variants_in_stock: [one("IS2521")], variant_in_stock_count: 1, tags: ["Collection30 "], category_ids: [LINGERIE] })
+    expect(pickTemplate(s, 0, undefined, { planDate: "2026-12-05" })!.template_slug).toBe("xmas-list")
+  })
+
+  it("a different tag that merely contains the word is not the party tag", () => {
+    const s = snapshot({ price_mur: 1000, variants_in_stock: [one("IS2465")], variant_in_stock_count: 1, tags: ["party-wear", "after party"], category_ids: [DRESSES] })
+    expect(pickTemplate(s, 0, undefined, { planDate: "2026-12-27" })!.template_slug).not.toMatch(/^party-/)
+  })
+})
