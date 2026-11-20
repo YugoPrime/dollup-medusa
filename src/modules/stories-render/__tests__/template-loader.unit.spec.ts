@@ -41,6 +41,7 @@ describe("template-loader", () => {
     const slugs = (await listTemplates(TEMPLATES_ROOT)).map((template) => template.slug)
     expect(slugs).toEqual([
       "advent-door",
+      "advent-launch",
       "advent-teaser",
       "bigprice-cutout-hero",
       "cardflip-front-back",

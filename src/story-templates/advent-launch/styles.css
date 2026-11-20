@@ -1,0 +1,42 @@
+/* advent-launch: door 1, posted 00:05 MU on 1 Dec (mockup section 1, launch).
+ * Three parts on whole-timeline keyframes over 10.5 s: 1 "It's open." (0–35 %),
+ * 2 how it works (33–69 %), 3 where to go (67 % to the end).
+ * Shared look in ../_brand/christmas.css. No offer text, ever. */
+
+.b1, .b2, .b3 { position: absolute; left: 0; right: 0; }
+
+/* part 1 */
+.b1 { top: 0; height: 1920px; animation: lc-beat1 10.5s linear both; }
+.b1 .xm-gift { position: absolute; top: 470px; left: 240px; width: 600px; height: 600px; --xm-t0: 1.1s; }
+.b1-h { position: absolute; top: 1190px; left: 0; right: 0; font-size: 170px; animation: xm-rise .7s ease-out 2.1s both; }
+.b1-k { position: absolute; top: 1420px; left: 0; right: 0; animation: xm-rise .7s ease-out 2.4s both; }
+
+/* part 2 */
+.b2 { top: 470px; padding: 0 110px; animation: lc-beat2 10.5s linear both; }
+.b2 .xm-kick { text-align: left; color: var(--xm-coral-dk); }
+.how { display: flex; gap: 40px; align-items: flex-start; margin-top: 80px; }
+.how.h1 { animation: xm-slideIn .6s ease-out 3.8s both; }
+.how.h2 { animation: xm-slideIn .6s ease-out 4.4s both; }
+.how.h3 { animation: xm-slideIn .6s ease-out 5.0s both; }
+.hn { flex: 0 0 110px; height: 110px; border-radius: 50%; background: var(--xm-coral); color: #fff; font-family: "Playfair Display", serif; font-weight: 500; font-size: 62px; display: flex; align-items: center; justify-content: center; box-shadow: 0 8px 18px rgba(198,74,54,.3); }
+.ht { font-family: "Playfair Display", serif; font-weight: 500; font-size: 66px; line-height: 1.05; color: var(--xm-ink); }
+.hd { font-size: 38px; color: var(--xm-muted); margin-top: 14px; }
+
+/* mini doors, parts 2 and 3 */
+.strip { position: absolute; top: 1440px; left: 110px; width: 860px; display: grid; grid-template-columns: repeat(6, 130px); gap: 16px; animation: lc-beat23 10.5s linear both; }
+.strip .xm-door { height: 140px; }
+.strip .xm-door.today { background: #fff; box-shadow: inset 0 0 0 5px var(--xm-coral), 0 0 0 10px rgba(212,168,83,.3), 0 10px 26px rgba(198,74,54,.28); }
+.strip .xm-door.today .n { background: var(--xm-coral); color: #fff; }
+
+/* part 3 */
+.b3 { top: 520px; text-align: center; animation: lc-beat3 10.5s linear both; }
+.b3-h { font-size: 180px; }
+.b3 .xm-sub { margin-top: 70px; }
+.b3-url { margin-top: 28px; }
+.b3-url .xm-url { font-size: 50px; padding: 30px 58px; box-shadow: 0 14px 30px rgba(198,74,54,.35); animation: xm-pulse 1.6s ease-in-out 8.2s infinite; }
+.b3 .xm-foot { margin-top: 56px; }
+
+@keyframes lc-beat1 { 0%, 31% { opacity: 1; transform: none; } 35%, 100% { opacity: 0; transform: translateY(-40px); } }
+@keyframes lc-beat2 { 0%, 33% { opacity: 0; transform: translateY(40px); } 37%, 65% { opacity: 1; transform: none; } 69%, 100% { opacity: 0; transform: translateY(-40px); } }
+@keyframes lc-beat3 { 0%, 67% { opacity: 0; transform: translateY(40px); } 71%, 100% { opacity: 1; transform: none; } }
+@keyframes lc-beat23 { 0%, 33% { opacity: 0; transform: translateY(40px); } 37%, 100% { opacity: 1; transform: none; } }
