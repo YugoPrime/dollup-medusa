@@ -36,8 +36,11 @@ describe("template-loader", () => {
     // framed-gallery-1color), 2-color-front swipe-through-2color, and back
     // template cardflip-front-back added.
     // 2026-05-31: diagonal-2color-wipe removed (off-brand).
+    // 2026-11-20: Christmas 2026 — advent-* (pre-rendered advent stories) and
+    // xmas-* (collection30 dresses, 1–25 Dec) added.
     const slugs = (await listTemplates(TEMPLATES_ROOT)).map((template) => template.slug)
     expect(slugs).toEqual([
+      "advent-door",
       "bigprice-cutout-hero",
       "cardflip-front-back",
       "color-mood-rail",
