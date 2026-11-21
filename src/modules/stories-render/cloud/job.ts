@@ -23,6 +23,11 @@ export type AudioPool = "dollup" | "dollup-christmas"
  * everything else, Beach day and the Party Edit included, keeps the usual
  * Doll Up music. The render service refuses (403) a pool the tenant lacks, so
  * its tenant secret must list `dollup-christmas` before this ships.
+ *
+ * The pool is part of the service's content hash but not of the job id built
+ * below. Changing this rule (say, dropping the Christmas pool in January) makes
+ * a re-send of an already-sent slot a 409 under the same id, and Medusa never
+ * re-sends after a 409: change it only when no xmas-* slot is still waiting to render.
  */
 export function audioPoolFor(templateSlug: string): AudioPool {
   return templateSlug.startsWith("xmas-") ? "dollup-christmas" : "dollup"
