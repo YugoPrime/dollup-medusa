@@ -33,6 +33,17 @@ describe("cloud job", () => {
     })
   })
 
+  it("Christmas templates ask for the dollup-christmas music pool", () => {
+    const xmas = buildCloudJob(slot, { ...req, template_slug: "xmas-bauble" }, "prod", CB)
+    expect(xmas.audio.pool).toBe("dollup-christmas")
+    expect(buildCloudJob(slot, { ...req, template_slug: "xmas-list-duo" }, "shadow", CB).audio.pool).toBe(
+      "dollup-christmas"
+    )
+    expect(buildCloudJob(slot, req, "prod", CB).audio.pool).toBe("dollup")
+    expect(buildCloudJob(slot, { ...req, template_slug: "party-edit" }, "prod", CB).audio.pool).toBe("dollup")
+    expect(buildCloudJob(slot, { ...req, template_slug: "beach-postcard" }, "prod", CB).audio.pool).toBe("dollup")
+  })
+
   it("a shadow job never writes under stories/", () => {
     const job = buildCloudJob(slot, req, "shadow", CB)
     expect(job.job_id).toBe(`shadow_stslot_01JX_${renderHash(req)}`)
