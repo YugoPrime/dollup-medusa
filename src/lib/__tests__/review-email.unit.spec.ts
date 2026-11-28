@@ -7,6 +7,7 @@ jest.mock("../review-load", () => ({
 }))
 
 import { loadQueueRows } from "../review-load"
+import { balanceSentence } from "../review-email-copy"
 import {
   buildEmailItems,
   pointsLine,
@@ -273,8 +274,27 @@ describe("runReviewRequestEmails", () => {
   })
 })
 
+describe("balanceSentence", () => {
+  const base = { minRedeem: 150, minRedeemMur: 150 }
+  it("below the minimum: how far she is, no money-off claim", () => {
+    const t = balanceSentence({ ...base, balance: 50, balanceMur: 50 })
+    expect(t).toBe("Your balance is now 50 points. 100 more points to unlock Rs 150 off.")
+    expect(t).not.toMatch(/worth/)
+  })
+  it("exactly at the minimum: money off", () => {
+    expect(balanceSentence({ ...base, balance: 150, balanceMur: 150 })).toBe(
+      "Your balance is now 150 points, worth Rs 150 off your next order.",
+    )
+  })
+  it("above the minimum: money off, thousands separated", () => {
+    expect(balanceSentence({ ...base, balance: 1830, balanceMur: 1830 })).toBe(
+      "Your balance is now 1,830 points, worth Rs 1,830 off your next order.",
+    )
+  })
+})
+
 describe("sendPhotoApprovedEmail", () => {
-  function photoContainer(customer: any, settings: any = { redeem_rate_mur_per_100_pts: 100 }, enabled = true) {
+  function photoContainer(customer: any, settings: any = { redeem_rate_mur_per_100_pts: 100, min_redeem_points: 150 }, enabled = true) {
     const createNotifications = jest.fn(async () => ({}))
     const logger = { info: jest.fn(), warn: jest.fn(), error: jest.fn() }
     const map: Record<string, unknown> = {
@@ -299,6 +319,8 @@ describe("sendPhotoApprovedEmail", () => {
         pointsAdded: 50,
         balance: 175,
         balanceMur: 175,
+        minRedeem: 150,
+        minRedeemMur: 150,
         shopUrl: "https://dollupboutique.com/shop",
       },
     })
@@ -307,7 +329,7 @@ describe("sendPhotoApprovedEmail", () => {
   it("uses the live redeem rate", async () => {
     const f = photoContainer(
       { id: "cus_1", email: "a@gmail.com", first_name: null },
-      { redeem_rate_mur_per_100_pts: 50 },
+      { redeem_rate_mur_per_100_pts: 50, min_redeem_points: 200 },
     )
     await sendPhotoApprovedEmail(f.container, { customerId: "cus_1", pointsAdded: 25, balance: 200 })
     expect((f.createNotifications.mock.calls[0] as any)[0].data.balanceMur).toBe(100)

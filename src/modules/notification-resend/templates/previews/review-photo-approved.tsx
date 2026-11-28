@@ -9,6 +9,8 @@ export default function ReviewPhotoApprovedPreview() {
       pointsAdded={50}
       balance={175}
       balanceMur={175}
+      minRedeem={150}
+      minRedeemMur={150}
       shopUrl="https://dollupboutique.com/shop"
     />
   )

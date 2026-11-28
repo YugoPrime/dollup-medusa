@@ -160,9 +160,11 @@ export async function sendPhotoApprovedEmail(
 
   // 1 point = Rs 1 today; read the live rule (rupees per 100 points).
   let ratePer100 = 100
+  let minRedeem = 150
   try {
     const settings = await container.resolve<LoyaltyModuleService>(LOYALTY_MODULE).getSettings()
     ratePer100 = settings.redeem_rate_mur_per_100_pts ?? ratePer100
+    minRedeem = settings.min_redeem_points ?? minRedeem
   } catch (err) {
     logger.warn(`[review-email] photo-approved: loyalty settings unreadable (${(err as Error).message})`)
   }
@@ -173,6 +175,8 @@ export async function sendPhotoApprovedEmail(
     pointsAdded: a.pointsAdded,
     balance: a.balance,
     balanceMur: Math.floor((a.balance * ratePer100) / 100),
+    minRedeem,
+    minRedeemMur: Math.floor((minRedeem * ratePer100) / 100),
     shopUrl: `${base}/shop`,
   }
   await container.resolve<INotificationModuleService>(Modules.NOTIFICATION).createNotifications({

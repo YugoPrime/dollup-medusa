@@ -1,16 +1,16 @@
 import { Section, Text } from "@react-email/components"
 import * as React from "react"
 
-import type { ReviewPhotoApprovedEmailData } from "../../../lib/review-email-copy"
+import { balanceSentence, type ReviewPhotoApprovedEmailData } from "../../../lib/review-email-copy"
 import { BlackButton, Callout, Eyebrow, GOLD, GoldLine } from "./_review-parts"
-import { BRAND, EmailLayout, Heading, Paragraph, formatMur } from "./_layout"
+import { BRAND, EmailLayout, Heading, Paragraph } from "./_layout"
 
 export type { ReviewPhotoApprovedEmailData }
 
 const serif = "Georgia, 'Times New Roman', serif"
 
 export default function ReviewPhotoApprovedEmail(data: ReviewPhotoApprovedEmailData) {
-  const { firstName, pointsAdded, balance, balanceMur, shopUrl } = data
+  const { firstName, pointsAdded, shopUrl } = data
   const storefrontUrl = shopUrl.replace(/\/shop\/?$/, "")
 
   return (
@@ -60,8 +60,7 @@ export default function ReviewPhotoApprovedEmail(data: ReviewPhotoApprovedEmailD
             textAlign: "center",
           }}
         >
-          Your balance is now {balance} points, worth {formatMur(balanceMur)} off
-          your next order.
+          {balanceSentence(data)}
         </Text>
       </Callout>
 

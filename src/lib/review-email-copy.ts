@@ -17,6 +17,9 @@ export type ReviewPhotoApprovedEmailData = {
   pointsAdded: number
   balance: number
   balanceMur: number
+  /** Live minimum points to redeem, and what that minimum is worth in Rs. */
+  minRedeem: number
+  minRedeemMur: number
   shopUrl: string
 }
 
@@ -29,4 +32,23 @@ export function pointsLine(kind: ReviewKind): string {
   return kind === "photo"
     ? "25 points for your words, plus 25 for each photo of you wearing your pieces (once we have checked it)."
     : "50 points for a few words about your order."
+}
+
+/** "1830" -> "1,830" (plain string maths, same everywhere). */
+function formatInt(n: number): string {
+  return String(Math.trunc(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ",")
+}
+
+/**
+ * The balance sentence of the photo-approved email, following the storefront's
+ * rule (balanceLine): from the redeem minimum it is money off, below it says
+ * how far she is (an account under the minimum can't spend its points yet).
+ */
+export function balanceSentence(
+  d: Pick<ReviewPhotoApprovedEmailData, "balance" | "balanceMur" | "minRedeem" | "minRedeemMur">,
+): string {
+  if (d.balance >= d.minRedeem) {
+    return `Your balance is now ${formatInt(d.balance)} points, worth Rs ${formatInt(d.balanceMur)} off your next order.`
+  }
+  return `Your balance is now ${formatInt(d.balance)} points. ${formatInt(d.minRedeem - d.balance)} more points to unlock Rs ${formatInt(d.minRedeemMur)} off.`
 }
