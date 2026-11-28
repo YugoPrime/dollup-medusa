@@ -1,4 +1,4 @@
-import { PutObjectCommand, S3Client } from "@aws-sdk/client-s3"
+import { DeleteObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3"
 import { randomBytes } from "node:crypto"
 
 let cached: S3Client | null = null
@@ -51,6 +51,15 @@ export async function uploadPublicObject(input: {
     }),
   )
   return `${publicBase.replace(/\/$/, "")}/${input.key}`
+}
+
+/** Deletes `key` from the public R2 bucket (same client and bucket as uploadPublicObject). */
+export async function deletePublicObject(key: string): Promise<void> {
+  const bucket = process.env.R2_BUCKET
+  if (!bucket) {
+    throw new Error("R2 not configured: set R2_BUCKET")
+  }
+  await getClient().send(new DeleteObjectCommand({ Bucket: bucket, Key: key }))
 }
 
 /** Puts an image under `<prefix>/<random>/<safeName>` and returns its key and public URL. */
