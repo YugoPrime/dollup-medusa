@@ -46,6 +46,15 @@ describe("review rules", () => {
     expect(reviewDueDate(o({ delivery_method: "Home Delivery", delivery_date: "2026-11-25", point_of_sale: "DailyRelief" }))).toBeNull()
     expect(reviewDueDate(o({ delivery_method: "Courier X", delivery_date: "2026-11-25" }))).toBeNull()
   })
+  it("tolerates malformed dates", () => {
+    const o = (date: string, created = "2026-11-20T08:00:00Z") =>
+      ({ status: "pending", created_at: created, metadata: { delivery_method: "Home Delivery", delivery_date: date } })
+    expect(reviewDueDate(o("tbd"))).toBe("2026-11-22")
+    expect(reviewDueDate(o("25/11/2026"))).toBe("2026-11-22")
+    expect(reviewDueDate(o("2026-11-25T10:00"))).toBe("2026-11-22")
+    expect(reviewDueDate(o("", "not a date"))).toBeNull()
+    expect(isAskable(o("", "not a date"), "2026-11-27")).toBe(false)
+  })
   it("askable window", () => {
     const due = (d: string, extra: Record<string, unknown> = {}, status = "pending") =>
       ({ status, created_at: "2026-10-01T08:00:00Z", metadata: { delivery_method: "Home Delivery", delivery_date: d, ...extra } })

@@ -59,6 +59,7 @@ export type DueOrderLike = {
   metadata: Record<string, unknown> | null
 }
 
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/
 const LOCAL_METHODS = new Set(["Home Delivery", "My Delivery", "Pick Up"])
 const POSTAGE_METHODS = new Set([
   "Postage",
@@ -77,7 +78,12 @@ export function reviewDueDate(o: DueOrderLike): string | null {
       : null
   if (days === null) return null
   const raw = typeof meta.delivery_date === "string" ? meta.delivery_date.trim() : ""
-  const base = raw || mauritiusToday(new Date(o.created_at))
+  let base = DATE_RE.test(raw) ? raw : ""
+  if (!base) {
+    const created = new Date(o.created_at)
+    if (Number.isNaN(created.getTime())) return null
+    base = mauritiusToday(created)
+  }
   return addDaysToMauritiusDate(base, days)
 }
 
