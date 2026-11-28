@@ -14,6 +14,7 @@ import {
   selectEmailDue,
   sendPhotoApprovedEmail,
 } from "../review-email"
+import { addDaysToMauritiusDate, mauritiusToday } from "../mauritius-date"
 import type { QueueOrder, QueueRow } from "../review-staff"
 
 const mockLoad = loadQueueRows as jest.Mock
@@ -33,7 +34,7 @@ function row(over: Partial<QueueRow> = {}): QueueRow {
     website: true,
     kind: "photo",
     items: [],
-    due_date: "2026-11-27",
+    due_date: mauritiusToday(),
     request: null,
     can_remind: false,
     ...over,
@@ -77,7 +78,21 @@ describe("selectEmailDue", () => {
       order_id: "o6",
       request: { id: "r6", link: "x", asked_at: null, asked_via: null },
     })
-    expect(selectEmailDue([keep, dm, local, noEmail, asked, fresh]).map((r) => r.order_id)).toEqual(["order_1", "o6"])
+    expect(selectEmailDue([keep, dm, local, noEmail, asked, fresh], mauritiusToday()).map((r) => r.order_id)).toEqual(["order_1", "o6"])
+  })
+})
+
+describe("selectEmailDue window", () => {
+  const today = "2026-11-30"
+  const ids = (days: number) =>
+    selectEmailDue([row({ due_date: addDaysToMauritiusDate(today, days) })], today).length
+  it("due today and 3 days ago are sent", () => {
+    expect(ids(0)).toBe(1)
+    expect(ids(-3)).toBe(1)
+  })
+  it("due 4 days ago or more is not sent", () => {
+    expect(ids(-4)).toBe(0)
+    expect(ids(-20)).toBe(0)
   })
 })
 
@@ -230,6 +245,16 @@ describe("runReviewRequestEmails", () => {
     expect(f.markAsked).toHaveBeenCalledWith("rreq_order_2", "email")
     expect(f.logger.error).toHaveBeenCalledWith(expect.stringContaining("resend down"))
     expect(f.logger.info).toHaveBeenCalledWith("[review-email] sent 1, failed 1")
+  })
+
+  it("an old due order (5 days) is not emailed", async () => {
+    const f = makeContainer()
+    mockLoad.mockResolvedValue({
+      rows: [row({ due_date: addDaysToMauritiusDate(mauritiusToday(), -5) })],
+      orders: new Map([["order_1", order([line("Satin Dress", dress)])]]),
+    })
+    expect((await runReviewRequestEmails(f.container)).sent).toBe(0)
+    expect(f.createNotifications).not.toHaveBeenCalled()
   })
 
   it("skips rows already asked or with no sendable email", async () => {

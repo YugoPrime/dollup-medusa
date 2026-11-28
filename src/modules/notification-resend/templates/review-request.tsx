@@ -114,9 +114,6 @@ export default function ReviewRequestEmail(data: ReviewRequestEmailData) {
         <BlackButton href={link}>Tell us about your order</BlackButton>
       </Section>
 
-      {kind === "photo" ? (
-        <Text style={small}>We never share a photo without asking you first.</Text>
-      ) : null}
       <Text style={small}>
         This link is just for you and stays open for 30 days.
       </Text>

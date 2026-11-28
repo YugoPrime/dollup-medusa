@@ -21,6 +21,7 @@ import type ReviewModuleService from "../modules/review/service"
 import { STORE_CONFIG_MODULE } from "../modules/store-config"
 import type StoreConfigModuleService from "../modules/store-config/service"
 import { loadQueueRows, queueDepsFromScope } from "./review-load"
+import { addDaysToMauritiusDate, mauritiusToday } from "./mauritius-date"
 import { pointsLine } from "./review-email-copy"
 import type { ReviewPhotoApprovedEmailData, ReviewRequestEmailData } from "./review-email-copy"
 import { isAdminAutoLine, productKind, reviewLink, type ReviewKind } from "./review-rules"
@@ -33,10 +34,23 @@ export const REVIEW_PHOTO_APPROVED_TEMPLATE = "review-photo-approved" satisfies 
 export { pointsLine }
 export type { ReviewRequestEmailData, ReviewPhotoApprovedEmailData }
 
-/** Website rows with a sendable email that were never asked. */
-export function selectEmailDue(rows: QueueRow[]): QueueRow[] {
+/**
+ * Only orders that became due in the last 3 days are emailed, so "arrived a few
+ * days ago" stays true and switching the job on does not email a month of old
+ * orders at once. Older due orders stay in the staff list.
+ */
+export const EMAIL_DUE_WINDOW_DAYS = 3
+
+/** Recently due website rows with a sendable email that were never asked. `today` is a Mauritius date. */
+export function selectEmailDue(rows: QueueRow[], today: string): QueueRow[] {
+  const oldest = addDaysToMauritiusDate(today, -EMAIL_DUE_WINDOW_DAYS)
   return rows.filter(
-    (r) => r.website && !!r.email && isSendableEmail(r.email) && !r.request?.asked_at,
+    (r) =>
+      r.website &&
+      !!r.email &&
+      isSendableEmail(r.email) &&
+      !r.request?.asked_at &&
+      r.due_date >= oldest,
   )
 }
 
@@ -81,7 +95,7 @@ export async function runReviewRequestEmails(
   }
 
   const { rows, orders } = await loadQueueRows(queueDepsFromScope(container), now)
-  const due = selectEmailDue(rows)
+  const due = selectEmailDue(rows, mauritiusToday(now))
   const reviews = container.resolve<ReviewModuleService>(REVIEW_MODULE)
   const notifications = container.resolve<INotificationModuleService>(Modules.NOTIFICATION)
 
