@@ -6,7 +6,8 @@
  * template names are string literals, checked against the provider's
  * EmailTemplate enum at compile time with a type-only import.
  *
- * Both emails stay behind the store-config switch `enabled_order_delivered`.
+ * The request job stays behind the store-config switch `enabled_order_delivered`;
+ * the photo-approved email does not.
  */
 import type { MedusaContainer } from "@medusajs/framework/types"
 import type { INotificationModuleService } from "@medusajs/framework/types"
@@ -121,21 +122,14 @@ export async function runReviewRequestEmails(
 
 /**
  * "Your photo points are in", sent by the staff Save after photos are approved.
- * Behind the same switch as the request email. Skips (logs) when the customer
- * has no sendable email. The caller logs a throw.
+ * Transactional reply to the customer's own review: NOT behind the request
+ * switch. Skips (logs) when the customer has no sendable email. The caller logs a throw.
  */
 export async function sendPhotoApprovedEmail(
   container: { resolve<T = unknown>(key: string): T },
   a: { customerId: string; pointsAdded: number; balance: number },
 ): Promise<void> {
   const logger = container.resolve<LoggerLike>(ContainerRegistrationKeys.LOGGER)
-  const emailSettings = await container
-    .resolve<StoreConfigModuleService>(STORE_CONFIG_MODULE)
-    .getEmailSettings()
-  if (!emailSettings.enabled_order_delivered) {
-    logger.info("[review-email] photo-approved: switch off, not sent")
-    return
-  }
   const query = container.resolve<{
     graph(i: Record<string, unknown>): Promise<{ data: any[] }>
   }>(ContainerRegistrationKeys.QUERY)

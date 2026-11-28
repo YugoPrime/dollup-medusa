@@ -288,10 +288,10 @@ describe("sendPhotoApprovedEmail", () => {
     expect((f.createNotifications.mock.calls[0] as any)[0].data.balanceMur).toBe(100)
   })
 
-  it("switch off: sends nothing", async () => {
+  it("switch off: still sent (not behind the request switch)", async () => {
     const f = photoContainer({ id: "cus_1", email: "a@gmail.com", first_name: "A" }, undefined, false)
     await sendPhotoApprovedEmail(f.container, { customerId: "cus_1", pointsAdded: 25, balance: 25 })
-    expect(f.createNotifications).not.toHaveBeenCalled()
+    expect(f.createNotifications).toHaveBeenCalledTimes(1)
   })
 
   it("skips silently with no sendable email or no customer", async () => {
