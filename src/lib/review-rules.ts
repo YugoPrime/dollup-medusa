@@ -129,9 +129,13 @@ export function newReviewToken(): string {
   return randomBytes(32).toString("base64url")
 }
 
+/** STOREFRONT_URL without trailing slashes (so `${base}/x` never has a `//`). */
+export function storefrontBase(): string {
+  return (process.env.STOREFRONT_URL ?? "https://dollupboutique.com").trim().replace(/\/+$/, "")
+}
+
 export function reviewLink(token: string): string {
-  const base = process.env.STOREFRONT_URL ?? "https://dollupboutique.com"
-  return `${base}/review/${token}`
+  return `${storefrontBase()}/review/${token}`
 }
 
 export function requestStatus(

@@ -33,7 +33,7 @@ function intro(kind: ReviewRequestEmailData["kind"], displayId: number): string 
 
 export default function ReviewRequestEmail(data: ReviewRequestEmailData) {
   const { firstName, displayId, kind, link, items } = data
-  const storefrontUrl = process.env.STOREFRONT_URL ?? "https://dollupboutique.com"
+  const storefrontUrl = (process.env.STOREFRONT_URL ?? "https://dollupboutique.com").trim().replace(/\/+$/, "")
   // A private order never shows a product, whatever the data says.
   const shown = kind === "private" ? [] : items
   const name = firstName || "there"

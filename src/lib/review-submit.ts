@@ -79,6 +79,8 @@ export type SubmitDeps = {
   loadOrder(orderId: string): Promise<OrderForReview>
   /** The customer record's created_at (null if not found): welcome_pending only for a new account. */
   loadCustomerCreatedAt(customerId: string): Promise<Date | null>
+  /** Optional: where a failed undo is logged (so a stuck row can be fixed by hand). */
+  logger?: { error: (msg: string) => void }
 }
 
 export type SubmitResult = {
@@ -121,18 +123,24 @@ const notAllowed = (m: string) => new MedusaError(MedusaError.Types.NOT_ALLOWED,
 const notFound = () => new MedusaError(MedusaError.Types.NOT_FOUND, REVIEW_MESSAGES.expired)
 
 /** A request staff skipped is closed: it reads as expired (a used one stays used). */
-function statusOf(req: ReviewRequestDTO, now: Date): "open" | "used" | "expired" {
+function statusOf(
+  req: ReviewRequestDTO,
+  now: Date,
+  order?: Pick<OrderForReview, "status">,
+): "open" | "used" | "expired" {
   const status = requestStatus(
     { used_at: req.used_at ?? null, expires_at: new Date(req.expires_at) },
     now,
   )
   if (status === "open" && req.skipped_at) return "expired"
+  // A cancelled order's link must not pay points (a used one stays used).
+  if (status === "open" && order?.status === "canceled") return "expired"
   return status
 }
 
 /** The request must be open; used/expired get the customer-facing NOT_ALLOWED. */
-function assertOpen(req: ReviewRequestDTO, now: Date): void {
-  const status = statusOf(req, now)
+function assertOpen(req: ReviewRequestDTO, now: Date, order?: Pick<OrderForReview, "status">): void {
+  const status = statusOf(req, now, order)
   if (status === "used") throw notAllowed(REVIEW_MESSAGES.used)
   if (status === "expired") throw notAllowed(REVIEW_MESSAGES.expired)
 }
@@ -164,7 +172,7 @@ export function buildPublicRequest(
   req: ReviewRequestDTO,
   now: Date,
 ): PublicReviewRequest {
-  const status = statusOf(req, now)
+  const status = statusOf(req, now, order)
   const items: PublicItem[] = []
   if (status === "open") {
     const seen = new Set<string>()
@@ -264,6 +272,7 @@ export async function preparePhotoUpload(
   assertOpen(req, now)
   if (req.kind !== "photo") throw invalid(REVIEW_MESSAGES.noPhotos)
   const order = await deps.loadOrder(req.order_id)
+  assertOpen(req, now, order)
   assertPhotoProduct(req.kind, productLines(order), productId)
 
   const body = Buffer.from(base64, "base64")
@@ -332,6 +341,7 @@ export async function submitReview(
   }
 
   const order = await deps.loadOrder(req.order_id)
+  assertOpen(req, now, order)
   const lines = productLines(order)
   const seen = new Set<string>()
   const photoRows = photos.map((ph) => {
@@ -348,7 +358,6 @@ export async function submitReview(
   // Read before the claim so nothing after the credit can fail: by then the
   // review is in and paid, and an error would only confuse the customer.
   const account = await deps.loyalty.getAccount(input.customerId)
-  const hasWelcome = await deps.loyalty.hasWelcomeBonus(input.customerId)
   const settings = await deps.loyalty.getSettings()
   const createdAt = await deps.loadCustomerCreatedAt(input.customerId)
 
@@ -390,15 +399,27 @@ export async function submitReview(
       })
     }
   } catch (err) {
-    await undo(deps.reviews, req.id, reviewId, photoIds)
+    await undo(deps.reviews, req.id, reviewId, photoIds, deps.logger)
     throw err
   }
 
   const creditedBalance = (credited as { points_balance?: unknown } | undefined)?.points_balance
-  const balance =
+  const creditedBalanceOrEstimate =
     typeof creditedBalance === "number"
       ? creditedBalance
       : Number(account.points_balance ?? 0) + pointsNow
+  // Read AFTER the credit, and the balance from the same moment: if the welcome
+  // landed between the pre-read and now, the balance already includes it and
+  // the page must not add it again. The review is paid by here, so never throw.
+  let hasWelcome = true // unknown (read failed) counts as "no welcome pending": never double-count
+  let balance = creditedBalanceOrEstimate
+  try {
+    hasWelcome = await deps.loyalty.hasWelcomeBonus(input.customerId)
+    const fresh = Number((await deps.loyalty.getAccount(input.customerId)).points_balance)
+    if (Number.isFinite(fresh)) balance = fresh
+  } catch {
+    hasWelcome = true
+  }
   const welcomeBonus = Number(settings.welcome_bonus_points ?? 0)
   // Only a just-created account still waits for its welcome (the subscriber
   // runs async after sign-up). An old account without a welcome row never gets one.
@@ -423,14 +444,24 @@ async function undo(
   requestId: string,
   reviewId: string | null,
   photoIds: string[],
+  logger?: { error: (msg: string) => void },
 ): Promise<void> {
+  const log = (what: string, e: unknown) => {
+    try {
+      logger?.error(`[reviews] undo failed: ${what}; fix it by hand: ${(e as Error)?.message ?? String(e)}`)
+    } catch {
+      // logging is best-effort
+    }
+  }
   if (photoIds.length > 0) {
-    await reviewPhotoCrud(reviews).deleteReviewPhotos(photoIds).catch(() => undefined)
+    await reviewPhotoCrud(reviews)
+      .deleteReviewPhotos(photoIds)
+      .catch((e) => log(`photos ${photoIds.join(",")} of review ${reviewId} not deleted`, e))
   }
   if (reviewId) {
-    await reviews.deleteReviews(reviewId).catch(() => undefined)
+    await reviews.deleteReviews(reviewId).catch((e) => log(`review ${reviewId} not deleted`, e))
   }
-  await reviews.releaseRequest(requestId).catch(() => undefined)
+  await reviews.releaseRequest(requestId).catch((e) => log(`request ${requestId} not released`, e))
 }
 
 type LoggerLike = { error: (msg: string) => void }

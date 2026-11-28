@@ -150,7 +150,7 @@ describe("pointsLine", () => {
 })
 
 function makeContainer(opts: { enabled: boolean; createImpl?: jest.Mock } = { enabled: true }) {
-  const createNotifications = opts.createImpl ?? jest.fn(async () => ({}))
+  const createNotifications = opts.createImpl ?? jest.fn(async () => ({ id: "n", external_id: "re_1" }))
   const markAsked = jest.fn(async () => undefined)
   const getOrCreateRequest = jest.fn(async (orderId: string) => ({
     id: `rreq_${orderId}`,
@@ -215,6 +215,30 @@ describe("runReviewRequestEmails", () => {
     expect(f.createNotifications.mock.invocationCallOrder[0]).toBeLessThan(f.markAsked.mock.invocationCallOrder[0])
   })
 
+  it("Resend swallowed the failure (no external_id): not marked, tried again tomorrow", async () => {
+    const f = makeContainer({ enabled: true, createImpl: jest.fn(async () => ({ id: "notif_1" })) })
+    mockLoad.mockResolvedValue({
+      rows: [row()],
+      orders: new Map([["order_1", order([line("Satin Dress", dress)])]]),
+    })
+    const res = await runReviewRequestEmails(f.container)
+    expect(res.sent).toBe(0)
+    expect(f.markAsked).not.toHaveBeenCalled()
+    expect(f.logger.warn).toHaveBeenCalledWith("[review-email] not sent for order order_1")
+  })
+
+  it("an external_id (single or array result) marks the order asked", async () => {
+    for (const result of [{ id: "n", external_id: "re_1" }, [{ id: "n", external_id: "re_1" }]]) {
+      const f = makeContainer({ enabled: true, createImpl: jest.fn(async () => result) })
+      mockLoad.mockResolvedValue({
+        rows: [row()],
+        orders: new Map([["order_1", order([line("Satin Dress", dress)])]]),
+      })
+      expect((await runReviewRequestEmails(f.container)).sent).toBe(1)
+      expect(f.markAsked).toHaveBeenCalledWith("rreq_order_1", "email")
+    }
+  })
+
   it("a private order is emailed with items: []", async () => {
     const f = makeContainer()
     mockLoad.mockResolvedValue({
@@ -231,7 +255,7 @@ describe("runReviewRequestEmails", () => {
   it("a send that throws is logged, not marked, and the other rows still go", async () => {
     const create = jest.fn()
     create.mockRejectedValueOnce(new Error("resend down"))
-    create.mockResolvedValue({})
+    create.mockResolvedValue({ id: "n", external_id: "re_1" })
     const f = makeContainer({ enabled: true, createImpl: create })
     mockLoad.mockResolvedValue({
       rows: [row(), row({ order_id: "order_2", display_id: 1204, email: "b@gmail.com" })],

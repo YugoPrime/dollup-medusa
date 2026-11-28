@@ -46,7 +46,7 @@ describe("welcome email", () => {
 
   it("states the live earn rate and minimum", () => {
     const out = html(5, 150)
-    expect(out).toContain("Earn 5 points per Rs 100 spent.")
+    expect(out).toContain("Earn 5 points per Rs 100 spent on the website.")
     expect(out).toContain("from 150 points.")
     expect(out).toContain("Early access drops and member-only offers too.")
   })

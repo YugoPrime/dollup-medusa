@@ -61,6 +61,7 @@ export const POST = async (req: MedusaStoreRequest, res: MedusaResponse) => {
         loyalty: req.scope.resolve<LoyaltyModuleService>(LOYALTY_MODULE),
         loadOrder: (id) => loadOrderForReview(query, id),
         loadCustomerCreatedAt: (id) => loadCustomerCreatedAt(query, id),
+        logger: req.scope.resolve("logger"),
       },
       { ...body, token: req.params.token, customerId },
     )

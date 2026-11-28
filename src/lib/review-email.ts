@@ -24,7 +24,7 @@ import { loadQueueRows, queueDepsFromScope } from "./review-load"
 import { addDaysToMauritiusDate, mauritiusToday } from "./mauritius-date"
 import { pointsLine } from "./review-email-copy"
 import type { ReviewPhotoApprovedEmailData, ReviewRequestEmailData } from "./review-email-copy"
-import { isAdminAutoLine, productKind, reviewLink, type ReviewKind } from "./review-rules"
+import { isAdminAutoLine, productKind, reviewLink, storefrontBase, type ReviewKind } from "./review-rules"
 import { isSendableEmail } from "./sendable-email"
 import type { QueueOrder, QueueRow } from "./review-staff"
 
@@ -82,6 +82,13 @@ export function buildEmailItems(
 
 type LoggerLike = { info(m: string): void; warn(m: string): void; error(m: string): void }
 
+/** True when the notification carries the provider's external_id (single or array result). */
+function wasSent(created: unknown): boolean {
+  const first = Array.isArray(created) ? created[0] : created
+  const id = (first as { external_id?: unknown } | null | undefined)?.external_id
+  return typeof id === "string" && id.length > 0
+}
+
 export async function runReviewRequestEmails(
   container: MedusaContainer,
   now: Date = new Date(),
@@ -113,14 +120,21 @@ export async function runReviewRequestEmails(
         link: reviewLink(request.token),
         items: buildEmailItems(order, row.kind),
       }
-      await notifications.createNotifications({
+      const created = await notifications.createNotifications({
         to: row.email,
         channel: "email",
         template: REVIEW_REQUEST_TEMPLATE,
         data: data as unknown as Record<string, unknown>,
       })
-      // Only after the send went through: a throw above leaves asked_at empty,
-      // so tomorrow's run tries this order again.
+      // The Resend provider swallows failures and returns {} (no external_id),
+      // so createNotifications resolves either way. Only a notification with an
+      // external_id was really sent; otherwise leave asked_at empty and
+      // tomorrow's run tries this order again.
+      if (!wasSent(created)) {
+        failed++
+        logger.warn(`[review-email] not sent for order ${row.order_id}`)
+        continue
+      }
       await reviews.markAsked(request.id, "email")
       sent++
     } catch (err) {
@@ -169,7 +183,7 @@ export async function sendPhotoApprovedEmail(
     logger.warn(`[review-email] photo-approved: loyalty settings unreadable (${(err as Error).message})`)
   }
 
-  const base = process.env.STOREFRONT_URL ?? "https://dollupboutique.com"
+  const base = storefrontBase()
   const payload: ReviewPhotoApprovedEmailData = {
     firstName: (customer.first_name as string | null)?.trim() || null,
     pointsAdded: a.pointsAdded,

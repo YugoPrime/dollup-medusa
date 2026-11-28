@@ -235,7 +235,7 @@ export async function loadQueueRows(
     deps.reviews.listReviewRequests({ order_id: orderIds }),
     deps.reviews.listReviews({ order_id: orderIds }, { select: ["id", "order_id"] }),
     deps.loyalty.listLoyaltyTransactions(
-      { type: "adjustment", reason: { $like: "%As worn by you #%" }, created_at: { $gte: since } },
+      { type: "adjustment", reason: { $ilike: "%as worn by you%" }, created_at: { $gte: since } },
       { select: ["id", "reason"] },
     ),
   ])

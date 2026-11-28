@@ -55,7 +55,7 @@ export type QueueContext = {
 export const DISCREET_ITEM = "Discreet item"
 
 /** The manual "As worn by you" points staff gave before the review link existed. */
-const MANUAL_REVIEW_RE = /As worn by you #(\d+)/
+const MANUAL_REVIEW_RE = /as worn by you\s*#\s*(\d+)/i
 
 /** Order numbers already settled by hand (loyalty reasons "... As worn by you #<n> ..."). */
 export function manualDisplayIds(reasons: (string | null | undefined)[]): Set<number> {
@@ -238,7 +238,9 @@ export async function decidePhotos(
       const b = (account as { points_balance?: unknown } | undefined)?.points_balance
       if (typeof b === "number") balance = b
     } catch (err) {
-      await deps.reviews.undoPhotoDecision(id, "approved").catch(() => undefined)
+      await deps.reviews.undoPhotoDecision(id, "approved").catch((e) =>
+        logError(deps.logger, `[reviews] could not undo the approved decision on photo ${id} (review ${review.id}); fix it by hand: ${(e as Error)?.message ?? String(e)}`),
+      )
       failure ??= err
     }
   }
@@ -250,7 +252,9 @@ export async function decidePhotos(
       if (!(await keyStillUsed(crud, photo))) await deps.deleteObject(photo.photo_key)
       rejected++
     } catch (err) {
-      await deps.reviews.undoPhotoDecision(id, "rejected").catch(() => undefined)
+      await deps.reviews.undoPhotoDecision(id, "rejected").catch((e) =>
+        logError(deps.logger, `[reviews] could not undo the rejected decision on photo ${id} (review ${review.id}); fix it by hand: ${(e as Error)?.message ?? String(e)}`),
+      )
       failure ??= err
     }
   }

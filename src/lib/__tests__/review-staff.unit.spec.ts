@@ -219,10 +219,12 @@ describe("manualDisplayIds", () => {
       "As worn by you #1203",
       "[admin:user_01] As worn by you #988 photo + words",
       "as worn by you #77",
+      "AS WORN BY YOU # 12",
+      "As worn by you #x",
       "Review #1300 words",
       null,
     ])
-    expect([...ids].sort((a, b) => a - b)).toEqual([988, 1203])
+    expect([...ids].sort((a, b) => a - b)).toEqual([12, 77, 988, 1203])
   })
 })
 
@@ -711,7 +713,7 @@ describe("loadQueueRows", () => {
     expect(rows).toEqual([])
     expect(orders.size).toBe(0)
     const [filters] = (s.loyalty.listLoyaltyTransactions.mock.calls[0] as any[]) ?? []
-    expect(filters).toMatchObject({ type: "adjustment", reason: { $like: "%As worn by you #%" } })
+    expect(filters).toMatchObject({ type: "adjustment", reason: { $ilike: "%as worn by you%" } })
   })
 
   it("no orders: no further queries", async () => {

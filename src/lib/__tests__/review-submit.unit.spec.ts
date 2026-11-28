@@ -148,6 +148,8 @@ function input(over: Partial<SubmitInput> = {}): SubmitInput {
 describe("submitReview", () => {
   it("photo order: words + 2 photos", async () => {
     const s = setup("photo", [dressA, dressB])
+    // pre-read 125, re-read after the 25-point credit 150
+    s.loyalty.getAccount.mockResolvedValueOnce({ points_balance: 125 }).mockResolvedValue({ points_balance: 150 })
     const result = await submitReview(
       s.deps,
       input({
@@ -352,6 +354,45 @@ describe("submitReview", () => {
     expect(s.loyalty.adjustPoints).not.toHaveBeenCalled()
   })
 
+  it("a cancelled order's link is closed: This link has expired, nothing created", async () => {
+    const s = setup("photo", [dressA])
+    s.order.status = "canceled"
+    const err = await submitReview(s.deps, input(), NOW).catch((e) => e)
+    expect(err.type).toBe(MedusaError.Types.NOT_ALLOWED)
+    expect(err.message).toBe("This link has expired")
+    expect(s.reviews.claimRequest).not.toHaveBeenCalled()
+    expect(s.loyalty.adjustPoints).not.toHaveBeenCalled()
+  })
+
+  it("welcome lands mid-submit: not pending, balance read after the credit", async () => {
+    const s = setup("photo", [dressA])
+    s.loyalty.adjustPoints.mockResolvedValue({ points_balance: 25 })
+    // before the claim: no welcome yet; after the credit: it has landed (+100)
+    s.loyalty.hasWelcomeBonus.mockResolvedValue(true)
+    s.loyalty.getAccount.mockResolvedValueOnce({ points_balance: 0 }).mockResolvedValue({ points_balance: 125 })
+    const result = await submitReview(s.deps, input(), NOW)
+    expect(result.welcome_pending).toBe(false)
+    expect(result.balance).toBe(125)
+  })
+
+  it("the re-read after the credit failing never breaks a paid submit", async () => {
+    const s = setup("photo", [dressA])
+    s.loyalty.adjustPoints.mockResolvedValue({ points_balance: 25 })
+    s.loyalty.hasWelcomeBonus.mockRejectedValue(new Error("db blip"))
+    const result = await submitReview(s.deps, input(), NOW)
+    expect(result).toMatchObject({ welcome_pending: false, balance: 25 })
+  })
+
+  it("a failing undo is logged with the ids", async () => {
+    const s = setup("photo", [dressA])
+    const logger = { error: jest.fn() }
+    ;(s.deps as any).logger = logger
+    s.loyalty.adjustPoints.mockRejectedValue(new Error("db down"))
+    s.reviews.deleteReviews.mockRejectedValue(new Error("delete failed"))
+    await expect(submitReview(s.deps, input(), NOW)).rejects.toThrow("db down")
+    expect(logger.error).toHaveBeenCalledWith(expect.stringContaining("review rev_1 not deleted"))
+  })
+
   it("an older account with no welcome row: welcome not pending", async () => {
     const s = setup("photo", [dressA])
     s.loyalty.hasWelcomeBonus.mockResolvedValue(false)
@@ -474,6 +515,12 @@ describe("buildPublicRequest", () => {
     expect(usedThenSkipped.status).toBe("used")
   })
 
+  it("a cancelled order reads as expired, with no items (a used one stays used)", () => {
+    const order = { ...makeOrder([dressA]), status: "canceled" }
+    expect(buildPublicRequest(order, makeRequest("photo"), NOW)).toMatchObject({ status: "expired", items: [] })
+    expect(buildPublicRequest(order, makeRequest("photo", { used_at: NOW }), NOW).status).toBe("used")
+  })
+
   it("used and expired links carry no items", () => {
     const used = buildPublicRequest(makeOrder([dressA]), makeRequest("photo", { used_at: NOW }), NOW)
     expect(used).toMatchObject({ status: "used", items: [] })
@@ -561,6 +608,12 @@ describe("preparePhotoUpload", () => {
 
   it("rejects a skipped link as expired", async () => {
     const s = setup("photo", [dressA], { skipped_at: NOW })
+    await expect(preparePhotoUpload(s.deps, body(), NOW)).rejects.toThrow("This link has expired")
+  })
+
+  it("rejects a cancelled order's link as expired", async () => {
+    const s = setup("photo", [dressA])
+    s.order.status = "canceled"
     await expect(preparePhotoUpload(s.deps, body(), NOW)).rejects.toThrow("This link has expired")
   })
 

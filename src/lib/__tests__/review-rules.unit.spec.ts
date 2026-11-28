@@ -9,6 +9,7 @@ import {
   requestStatus,
   reviewDueDate,
   reviewLink,
+  storefrontBase,
   wordsPoints,
 } from "../review-rules"
 
@@ -98,6 +99,15 @@ describe("review rules", () => {
     expect(t).toMatch(/^[A-Za-z0-9_-]{43}$/)
     expect(newReviewToken()).not.toBe(t)
     expect(reviewLink("abc")).toBe("https://dollupboutique.com/review/abc") // STOREFRONT_URL unset in test env
+    const prev = process.env.STOREFRONT_URL
+    try {
+      process.env.STOREFRONT_URL = "https://shop.example.com//"
+      expect(reviewLink("abc")).toBe("https://shop.example.com/review/abc")
+      expect(storefrontBase()).toBe("https://shop.example.com")
+    } finally {
+      if (prev === undefined) delete process.env.STOREFRONT_URL
+      else process.env.STOREFRONT_URL = prev
+    }
     const now = new Date("2026-11-29T08:00:00Z")
     expect(requestStatus({ used_at: null, expires_at: new Date("2026-12-01") }, now)).toBe("open")
     expect(requestStatus({ used_at: now, expires_at: new Date("2026-12-01") }, now)).toBe("used")
