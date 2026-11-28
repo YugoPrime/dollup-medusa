@@ -6,6 +6,7 @@ function snap(metadata: Record<string, unknown>): OrderSnapshot {
     id: "order_923",
     displayId: 923,
     createdAt: "2026-08-31T08:00:00Z",
+    ruleDate: "2026-08-31T08:00:00Z",
     metadata,
     delivered: false,
   }

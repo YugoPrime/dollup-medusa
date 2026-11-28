@@ -4,6 +4,7 @@ import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 import { applyRapidoSync } from "../../../modules/rapido/apply-sync"
 import { RapidoClient } from "../../../modules/rapido/client"
 import { loadOrderSnapshots } from "../../../modules/rapido/find-orders"
+import { isSweepEnabled } from "../../../modules/rapido/sweep-switch"
 import { verifyRapidoSignature } from "../../../modules/rapido/verify-rapido-signature"
 import { readWebhookEvent, webhookTarget } from "../../../modules/rapido/webhook-event"
 
@@ -60,9 +61,14 @@ export const POST = async (req: MedusaRequest, res: MedusaResponse) => {
       ? await loadOrderSnapshots(req.scope, { ids: [event.externalOrderRef] })
       : []
     if (!order && event.orderNumber) {
-      ;[order] = await loadOrderSnapshots(req.scope, {
+      const carriers = await loadOrderSnapshots(req.scope, {
         rapidoNumbers: [event.orderNumber],
       })
+      if (carriers.length > 1) {
+        ignore(`${event.orderNumber} is carried by ${carriers.length} orders`)
+        return
+      }
+      order = carriers[0]
     }
 
     const target = webhookTarget(event, order)
@@ -76,7 +82,11 @@ export const POST = async (req: MedusaRequest, res: MedusaResponse) => {
       ignore(`${target.orderNumber} belongs to another order at Rapido`)
       return
     }
-    await applyRapidoSync(req.scope, order, state)
+    // Until Rahvi approves the 2 Nov catch-up (which turns the sweep on),
+    // events only store Rapido's status: the catch-up's dry run lists every
+    // change first (spec section 4).
+    const statusOnly = !(await isSweepEnabled(req.scope))
+    await applyRapidoSync(req.scope, order, state, { statusOnly })
   } catch (err) {
     logger.error(
       `[hooks/rapido] failed to apply event — ${err instanceof Error ? err.message : String(err)}`,

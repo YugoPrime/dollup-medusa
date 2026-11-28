@@ -1,12 +1,12 @@
 import type { OrderSnapshot } from "../sync-plan"
-import { selectSyncOrders, sweepSince } from "../sync-select"
+import { findDuplicateNumbers, selectSyncOrders, sweepSince } from "../sync-select"
 
 function snap(
   id: string,
   createdAt: string,
   metadata: Record<string, unknown>,
 ): OrderSnapshot {
-  return { id, displayId: 1, createdAt, metadata, delivered: false }
+  return { id, displayId: 1, createdAt, ruleDate: createdAt, metadata, delivered: false }
 }
 
 const N = "RPD-2026-010000"
@@ -127,5 +127,18 @@ describe("sweepSince", () => {
   })
   it("is 90 days back once that is after 2 Nov", () => {
     expect(sweepSince(new Date("2027-03-01T08:00:00Z"))).toBe("2026-12-01")
+  })
+})
+
+describe("findDuplicateNumbers", () => {
+  it("lists RPD numbers carried by 2 or more orders", () => {
+    const dups = findDuplicateNumbers([
+      snap("a", "2026-11-10T08:00:00Z", { rapido_order_number: "RPD-1" }),
+      snap("b", "2026-11-10T08:00:00Z", { rapido_order_number: "RPD-1" }),
+      snap("c", "2026-11-10T08:00:00Z", { rapido_order_number: "RPD-2" }),
+      snap("d", "2026-11-10T08:00:00Z", {}),
+    ])
+    expect([...dups.keys()]).toEqual(["RPD-1"])
+    expect(dups.get("RPD-1")!.map((s) => s.id)).toEqual(["a", "b"])
   })
 })

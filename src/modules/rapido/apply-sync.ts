@@ -23,6 +23,7 @@ import {
 import type { RapidoOrderState } from "./client"
 import { loadOrderSnapshots } from "./find-orders"
 import { withOrderLock } from "./order-lock"
+import { amountToPay, pendingFromSummary } from "./payment-amount"
 import { planRapidoSync, type OrderSnapshot, type SyncPlan } from "./sync-plan"
 
 const STOCK_LOCATION_ID =
@@ -33,14 +34,33 @@ function errorMessage(err: unknown): string {
   return err instanceof Error ? err.message : String(err)
 }
 
-/** Record `amount` rupees as paid on the order (payment collection + mark paid). */
+/**
+ * Record up to `amount` rupees as paid on the order (payment collection +
+ * mark paid), never more than Medusa says is outstanding. Returns what was
+ * recorded: 0 when the order is already fully paid. Throws when the
+ * outstanding amount can't be read.
+ */
 export async function payCodAmount(
   scope: MedusaContainer,
   orderId: string,
   amount: number,
-): Promise<void> {
+): Promise<number> {
+  const query = scope.resolve(ContainerRegistrationKeys.QUERY)
+  const { data } = await query.graph({
+    entity: "order",
+    fields: ["id", "summary"],
+    filters: { id: orderId },
+  })
+  const summary = (data?.[0] as { summary?: Parameters<typeof pendingFromSummary>[0] } | undefined)
+    ?.summary
+  const toPay = amountToPay(amount, pendingFromSummary(summary))
+  if (toPay === null) {
+    throw new Error("couldn't read the order's outstanding amount; nothing recorded")
+  }
+  if (toPay <= 0) return 0
+
   const { result } = await createOrderPaymentCollectionWorkflow(scope).run({
-    input: { order_id: orderId, amount },
+    input: { order_id: orderId, amount: toPay },
   })
   const collection = Array.isArray(result) ? result[0] : result
   const collectionId = (collection as { id?: string } | undefined)?.id
@@ -50,6 +70,7 @@ export async function payCodAmount(
   await markPaymentCollectionAsPaid(scope).run({
     input: { order_id: orderId, payment_collection_id: collectionId },
   })
+  return toPay
 }
 
 type FulfillmentRow = {
@@ -150,6 +171,7 @@ export async function applyRapidoSync(
   scope: MedusaContainer,
   order: OrderSnapshot,
   rapido: RapidoOrderState,
+  opts: { statusOnly?: boolean } = {},
 ): Promise<SyncPlan> {
   return withOrderLock(order.id, async () => {
     const logger = scope.resolve(ContainerRegistrationKeys.LOGGER)
@@ -158,12 +180,14 @@ export async function applyRapidoSync(
     const [fresh] = await loadOrderSnapshots(scope, { ids: [order.id] })
     if (!fresh) throw new Error(`order ${order.id} not found or canceled`)
 
-    const plan = planRapidoSync(fresh, rapido, new Date())
+    const plan = planRapidoSync(fresh, rapido, new Date(), opts)
     const patch = { ...plan.metadata }
 
     if (plan.payCod != null) {
       try {
-        await payCodAmount(scope, fresh.id, plan.payCod)
+        const paid = await payCodAmount(scope, fresh.id, plan.payCod)
+        if (paid === 0) plan.changes.push("already fully paid in Medusa: no new payment")
+        else if (paid < plan.payCod) plan.changes.push(`paid Rs ${paid} (what was outstanding)`)
         patch.rapido_payment_error = ""
       } catch (err) {
         // Left unpaid, method untouched, for a human to look at.

@@ -26,7 +26,9 @@ export async function isSweepEnabled(scope: MedusaContainer): Promise<boolean> {
 export async function enableSweep(scope: MedusaContainer, now: Date): Promise<void> {
   const { storeModule, store } = await firstStore(scope)
   if (!store) throw new Error("no store to hold the sweep switch")
+  // Store updates replace metadata whole (unlike orders): keep what's there.
+  const current = (store.metadata ?? {}) as Record<string, unknown>
   await storeModule.updateStores(store.id, {
-    metadata: { [KEY]: now.toISOString() },
+    metadata: { ...current, [KEY]: now.toISOString() },
   })
 }

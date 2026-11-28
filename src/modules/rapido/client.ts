@@ -82,8 +82,17 @@ export class RapidoClient {
   async getOrder(orderNumber: string): Promise<RapidoOrderState> {
     const res = await fetch(
       `${this.baseUrl}/orders/${encodeURIComponent(orderNumber)}`,
-      { method: "GET", headers: { "x-api-key": this.apiKey } },
+      {
+        method: "GET",
+        headers: { "x-api-key": this.apiKey },
+        // A hung call must not stall the sweep or the catch-up (one order at a time).
+        signal: AbortSignal.timeout(15_000),
+      },
     )
+
+    if (res.status === 404) {
+      throw new Error(`Rapido order ${orderNumber} not found`)
+    }
 
     let json: unknown
     try {
@@ -105,9 +114,6 @@ export class RapidoClient {
       }
     }
 
-    if (res.status === 404) {
-      throw new Error(`Rapido order ${orderNumber} not found`)
-    }
     if (!res.ok || !body.success || !body.data) {
       throw new Error(body.error || `Rapido read failed (HTTP ${res.status})`)
     }

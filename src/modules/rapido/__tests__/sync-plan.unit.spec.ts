@@ -9,7 +9,7 @@ import {
 const NOW = new Date("2026-11-29T08:00:00.000Z")
 
 function order(over: Partial<OrderSnapshot> = {}): OrderSnapshot {
-  return {
+  const merged = {
     id: "order_1",
     displayId: 1001,
     createdAt: "2026-11-20T10:00:00.000Z",
@@ -17,6 +17,7 @@ function order(over: Partial<OrderSnapshot> = {}): OrderSnapshot {
     delivered: false,
     ...over,
   }
+  return { ...merged, ruleDate: "ruleDate" in over ? (over.ruleDate as string | null) : merged.createdAt }
 }
 
 function rapido(over: Partial<RapidoOrderState> = {}): RapidoOrderState {
@@ -148,6 +149,40 @@ describe("planRapidoSync", () => {
     expect(plan.payCod).toBeNull()
     expect(plan.metadata).not.toHaveProperty("payment_method")
     expect(plan.metadata).not.toHaveProperty("sale_type")
+  })
+
+  it("an order heavy-edited on 5 Nov from a 20 Sep original: payment untouched (the VAT export dates it 20 Sep)", () => {
+    const plan = planRapidoSync(
+      order({
+        createdAt: "2026-11-05T10:00:00.000Z",
+        ruleDate: "2026-09-20T10:00:00.000Z",
+      }),
+      rapido(),
+      NOW,
+    )
+    expect(plan.markDelivered).toBe(true)
+    expect(plan.payCod).toBeNull()
+    expect(plan.metadata).not.toHaveProperty("payment_method")
+  })
+
+  it("an edited order whose original can't be found (ruleDate null): payment untouched", () => {
+    const plan = planRapidoSync(order({ ruleDate: null }), rapido(), NOW)
+    expect(plan.payCod).toBeNull()
+    expect(plan.metadata).not.toHaveProperty("payment_method")
+  })
+
+  it("statusOnly (before the catch-up is approved): DELIVERED is stored, nothing else", () => {
+    const plan = planRapidoSync(
+      order({ metadata: { rapido_order_number: "RPD-2026-010472", payment_method: "Cash", sale_type: "paid" } }),
+      rapido(),
+      NOW,
+      { statusOnly: true },
+    )
+    expect(plan.markDelivered).toBe(false)
+    expect(plan.payCod).toBeNull()
+    expect(Object.keys(plan.metadata).sort()).toEqual(
+      ["rapido_cod_status", "rapido_status", "rapido_synced_at"].sort(),
+    )
   })
 
   it("1 Nov 23:00 Mauritius time is still before the rule start", () => {

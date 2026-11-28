@@ -53,6 +53,22 @@ export function selectSyncOrders(
   })
 }
 
+/**
+ * RPD numbers carried by 2+ orders (a hand-linked duplicate). Syncing both
+ * would mark both delivered and paid; they are reported instead, as the
+ * settlement planner does.
+ */
+export function findDuplicateNumbers(
+  snapshots: OrderSnapshot[],
+): Map<string, OrderSnapshot[]> {
+  const byNumber = new Map<string, OrderSnapshot[]>()
+  for (const s of snapshots) {
+    const n = pickRapidoNumber(s.metadata)
+    if (n) byNumber.set(n, [...(byNumber.get(n) ?? []), s])
+  }
+  return new Map([...byNumber].filter(([, list]) => list.length > 1))
+}
+
 /** The sweep's window start: 90 days back, never before the 2 Nov rule start. */
 export function sweepSince(now: Date): string {
   const back = addDaysToMauritiusDate(mauritiusToday(now), -SWEEP_DAYS)

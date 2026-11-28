@@ -30,6 +30,13 @@ export type OrderSnapshot = {
   id: string
   displayId: number | null
   createdAt: string
+  /**
+   * The date the 2 Nov rule is checked against: the creation date of the
+   * root original when this order is a heavy edit (metadata.replaces_order_id
+   * chain, as the VAT export dates it), else createdAt. null = the original
+   * can't be found, so the payment method is kept.
+   */
+  ruleDate: string | null
   metadata: Record<string, unknown>
   /** Doll Up already shows it delivered (see isDeliveredSnapshot). */
   delivered: boolean
@@ -50,8 +57,9 @@ export function isBankMethod(method: unknown): boolean {
 }
 
 /** True when the order was created on/after 2 Nov 2026, Mauritius time. */
-export function paymentRuleApplies(createdAt: string): boolean {
-  const ms = Date.parse(createdAt)
+export function paymentRuleApplies(ruleDate: string | null): boolean {
+  if (!ruleDate) return false
+  const ms = Date.parse(ruleDate)
   return Number.isFinite(ms) && ms >= RULE_START_MS
 }
 
@@ -68,6 +76,7 @@ export function planRapidoSync(
   order: OrderSnapshot,
   rapido: RapidoOrderState,
   now: Date,
+  opts: { statusOnly?: boolean } = {},
 ): SyncPlan {
   const meta = order.metadata ?? {}
   const patch: Record<string, unknown> = {
@@ -87,8 +96,10 @@ export function planRapidoSync(
     changes.push(`rapido_status ${prevStatus || "(none)"} → ${rapido.status}`)
   }
 
+  // statusOnly: until the catch-up is approved, events only store Rapido's
+  // status; the catch-up then applies DELIVERED (rapido_delivered_at unset).
   const firstDelivered =
-    isDeliveredStatus(rapido.status) && !meta.rapido_delivered_at
+    !opts.statusOnly && isDeliveredStatus(rapido.status) && !meta.rapido_delivered_at
   if (!firstDelivered) {
     return { metadata: patch, markDelivered, payCod, changes }
   }
@@ -99,7 +110,7 @@ export function planRapidoSync(
     changes.push("mark delivered")
   }
 
-  if (rapido.codAmount <= 0 || !paymentRuleApplies(order.createdAt)) {
+  if (rapido.codAmount <= 0 || !paymentRuleApplies(order.ruleDate)) {
     return { metadata: patch, markDelivered, payCod, changes }
   }
 

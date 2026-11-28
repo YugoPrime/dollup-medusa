@@ -53,9 +53,12 @@ export type SettlementLine = {
   methodTo: string | null
   markPaid: boolean
   note: string | null
+  /** The order already carries this statement and is paid: nothing to write. */
+  applied: boolean
 }
 
 export type SettlementPlan = {
+  /** Every matched line is applied (re-upload writes nothing). */
   alreadyApplied: boolean
   lines: SettlementLine[]
   notFound: string[]
@@ -111,6 +114,7 @@ export function planSettlement(
       methodTo: null,
       markPaid: false,
       note: null,
+      applied: false,
     }
     const matches = byNumber.get(line.orderNumber) ?? []
     if (matches.length === 0) {
@@ -130,7 +134,7 @@ export function planSettlement(
     let methodTo: string | null = null
     let note: string | null = null
 
-    if (!paymentRuleApplies(o.createdAt)) {
+    if (!paymentRuleApplies(o.ruleDate)) {
       note = "before 2 Nov: payment method kept"
     } else if (method && NEVER_CHANGED.has(method)) {
       note = `${method}: payment method kept`
@@ -138,19 +142,24 @@ export function planSettlement(
       methodTo = target
     }
 
+    const markPaid = o.metadata.sale_type !== "paid"
     return {
       ...base,
       orderId: o.id,
       displayId: o.displayId,
       methodFrom: method,
       methodTo,
-      markPaid: o.metadata.sale_type !== "paid",
+      markPaid,
       note,
+      // A failed payment leaves the statement recorded but the order unpaid:
+      // not applied, so a re-upload retries the payment.
+      applied: settlementNo(o.metadata) === statement.statementNo && !markPaid,
     }
   })
 
+  const matched = lines.filter((l) => l.orderId)
   return {
-    alreadyApplied: orders.some((o) => settlementNo(o.metadata) === statement.statementNo),
+    alreadyApplied: matched.length > 0 && matched.every((l) => l.applied),
     lines,
     notFound,
     prepaid: [...statement.prepaidOrderNumbers],

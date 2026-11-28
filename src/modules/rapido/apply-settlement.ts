@@ -28,7 +28,7 @@ export async function applySettlement(
   const errors: string[] = []
 
   for (const planned of plan.lines) {
-    if (!planned.orderId) continue
+    if (!planned.orderId || planned.applied) continue
     const orderId = planned.orderId
     const statementLine = statement.lines.find(
       (l) => l.orderNumber === planned.orderNumber,
@@ -41,17 +41,17 @@ export async function applySettlement(
         errors.push(`${planned.orderNumber}: order not found or canceled`)
         return
       }
-      const replanned = planSettlement({ ...statement, lines: [statementLine] }, [fresh])
-      if (replanned.alreadyApplied) return
-      const line = replanned.lines[0]
+      const line = planSettlement({ ...statement, lines: [statementLine] }, [fresh]).lines[0]
       if (!line?.orderId) {
         errors.push(`${planned.orderNumber}: no longer linked to this order`)
         return
       }
+      if (line.applied) return
 
       const patch = settlementPatch(statement, line)
       if (line.markPaid && line.cod > 0) {
         try {
+          // Never more than what's outstanding: 0 when already fully paid.
           await payCodAmount(scope, fresh.id, line.cod)
           patch.sale_type = "paid"
           patch.rapido_payment_error = ""

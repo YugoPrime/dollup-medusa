@@ -9,7 +9,7 @@ import { applyRapidoSync } from "./apply-sync"
 import { RapidoClient } from "./client"
 import { loadOrderSnapshots, pickRapidoNumber } from "./find-orders"
 import { planRapidoSync } from "./sync-plan"
-import { selectSyncOrders } from "./sync-select"
+import { findDuplicateNumbers, selectSyncOrders } from "./sync-select"
 
 export type SyncReportRow = {
   orderId: string
@@ -37,6 +37,7 @@ export async function runRapidoSync(
   // #923) must still be found. Selection by send date happens in JS.
   const snapshots = await loadOrderSnapshots(scope, {})
   const picked = selectSyncOrders(snapshots, opts)
+  const duplicates = findDuplicateNumbers(snapshots)
   const client = new RapidoClient()
 
   const rows: SyncReportRow[] = []
@@ -49,6 +50,13 @@ export async function runRapidoSync(
       rapidoStatus: "",
       codAmount: 0,
       changes: [],
+    }
+    const twins = duplicates.get(orderNumber)
+    if (twins) {
+      const ids = twins.map((t) => `#${t.displayId ?? "?"}`).join(", ")
+      row.error = `${orderNumber} is carried by ${twins.length} orders (${ids}): keep it on one`
+      rows.push(row)
+      continue
     }
     try {
       const state = await client.getOrder(orderNumber)

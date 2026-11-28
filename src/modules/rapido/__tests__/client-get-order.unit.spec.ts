@@ -100,3 +100,29 @@ describe("RapidoClient#getOrder", () => {
     })
   })
 })
+
+describe("RapidoClient#getOrder robustness", () => {
+  const realFetch = global.fetch
+  afterEach(() => {
+    global.fetch = realFetch
+  })
+
+  it("gives every call a timeout", async () => {
+    const fetchMock = mockFetch(200, { success: true, data: { orderNumber: "RPD-1", status: "AT_HUB" } })
+    await new RapidoClient({ apiKey: "k", baseUrl: BASE }).getOrder("RPD-1")
+    expect(fetchMock.mock.calls[0][1].signal).toBeDefined()
+  })
+
+  it("a 404 with an HTML body still says not found", async () => {
+    global.fetch = jest.fn().mockResolvedValue({
+      ok: false,
+      status: 404,
+      json: async () => {
+        throw new SyntaxError("Unexpected token <")
+      },
+    }) as unknown as typeof fetch
+    await expect(
+      new RapidoClient({ apiKey: "k", baseUrl: BASE }).getOrder("RPD-2026-000009"),
+    ).rejects.toThrow("Rapido order RPD-2026-000009 not found")
+  })
+})

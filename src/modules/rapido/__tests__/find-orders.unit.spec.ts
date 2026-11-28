@@ -1,4 +1,4 @@
-import { isDeliveredSnapshot, pickRapidoNumber } from "../find-orders"
+import { isDeliveredSnapshot, pickRapidoNumber, resolveRuleDates } from "../find-orders"
 
 describe("pickRapidoNumber", () => {
   it("returns the RPD number", () => {
@@ -47,5 +47,32 @@ describe("isDeliveredSnapshot", () => {
   })
   it("dm_status ready without a fulfillment: not delivered", () => {
     expect(isDeliveredSnapshot([], { dm_status: "ready" })).toBe(false)
+  })
+})
+
+describe("resolveRuleDates", () => {
+  const rows = [
+    { id: "orig", created_at: "2026-09-20T10:00:00.000Z", metadata: {} },
+    { id: "edit1", created_at: "2026-11-01T10:00:00.000Z", metadata: { replaces_order_id: "orig" } },
+    { id: "edit2", created_at: "2026-11-05T10:00:00.000Z", metadata: { replaces_order_id: "edit1" } },
+    { id: "plain", created_at: "2026-11-10T10:00:00.000Z", metadata: {} },
+    { id: "lost", created_at: "2026-11-12T10:00:00.000Z", metadata: { replaces_order_id: "gone" } },
+    { id: "loopA", created_at: "2026-11-13T10:00:00.000Z", metadata: { replaces_order_id: "loopB" } },
+    { id: "loopB", created_at: "2026-11-14T10:00:00.000Z", metadata: { replaces_order_id: "loopA" } },
+  ]
+  const dates = resolveRuleDates(rows)
+
+  it("an order that replaces nothing: its own creation date", () => {
+    expect(dates.get("plain")).toBe("2026-11-10T10:00:00.000Z")
+  })
+  it("a heavy edit: the root original's creation date, through the whole chain", () => {
+    expect(dates.get("edit1")).toBe("2026-09-20T10:00:00.000Z")
+    expect(dates.get("edit2")).toBe("2026-09-20T10:00:00.000Z")
+  })
+  it("an original that can't be found: null (payment method kept)", () => {
+    expect(dates.get("lost")).toBeNull()
+  })
+  it("a loop in the chain: null, never hangs", () => {
+    expect(dates.get("loopA")).toBeNull()
   })
 })

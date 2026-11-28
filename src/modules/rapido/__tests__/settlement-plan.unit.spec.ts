@@ -36,7 +36,7 @@ function order(
   meta: Record<string, unknown>,
   over: Partial<OrderSnapshot> = {},
 ): OrderSnapshot {
-  return {
+  const merged = {
     id: "order_1",
     displayId: 1201,
     createdAt: "2026-11-18T10:00:00.000Z",
@@ -44,6 +44,7 @@ function order(
     delivered: true,
     ...over,
   }
+  return { ...merged, ruleDate: "ruleDate" in over ? (over.ruleDate as string | null) : merged.createdAt }
 }
 
 describe("planSettlement", () => {
@@ -61,7 +62,50 @@ describe("planSettlement", () => {
       methodTo: "Juice / Bank Transfer",
       markPaid: false,
       note: null,
+      applied: false,
     })
+  })
+
+  it("an edited order whose original is from before 2 Nov: method kept, with a note", () => {
+    const plan = planSettlement(statement(), [
+      order(
+        { payment_method: "Cash", sale_type: "paid" },
+        { createdAt: "2026-11-05T10:00:00.000Z", ruleDate: "2026-09-20T10:00:00.000Z" },
+      ),
+    ])
+    expect(plan.lines[0].methodTo).toBeNull()
+    expect(plan.lines[0].note).toBe("before 2 Nov: payment method kept")
+  })
+
+  it("applied per line: one of two orders already carries the statement → not 'already applied'", () => {
+    const s = statement({
+      lines: [
+        { orderNumber: "RPD-2026-010472", date: "2026-11-19", customerPaid: "Cash", cod: 1000 },
+        { orderNumber: "RPD-2026-010480", date: "2026-11-19", customerPaid: "Cash", cod: 1150 },
+      ],
+    })
+    const plan = planSettlement(s, [
+      order({ sale_type: "paid", rapido_settlement: { no: "STM-CFD5292D" } }),
+      order(
+        { rapido_order_number: "RPD-2026-010480", sale_type: "paid" },
+        { id: "order_2", displayId: 1202 },
+      ),
+    ])
+    expect(plan.alreadyApplied).toBe(false)
+    expect(plan.lines.map((l) => l.applied)).toEqual([true, false])
+  })
+
+  it("carries the statement but its payment failed (still unpaid): not applied, payment retried", () => {
+    const plan = planSettlement(statement(), [
+      order({ sale_type: "unpaid", rapido_settlement: { no: "STM-CFD5292D" } }),
+    ])
+    expect(plan.alreadyApplied).toBe(false)
+    expect(plan.lines[0]).toMatchObject({ applied: false, markPaid: true })
+  })
+
+  it("every line not found: not 'already applied'", () => {
+    const plan = planSettlement(statement(), [])
+    expect(plan.alreadyApplied).toBe(false)
   })
 
   it("cash statement, order on Juice / Bank Transfer: → Cash", () => {

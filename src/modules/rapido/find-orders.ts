@@ -53,13 +53,54 @@ export function isDeliveredSnapshot(
   return live.length > 0 && metadata?.dm_status === "ready"
 }
 
-function toSnapshot(row: OrderRow): OrderSnapshot {
+function iso(d: string | Date | null | undefined): string {
+  return (d ? new Date(d) : new Date(0)).toISOString()
+}
+
+function replacesId(meta: Record<string, unknown> | null | undefined): string | null {
+  const r = meta?.replaces_order_id
+  return typeof r === "string" && r !== "" ? r : null
+}
+
+/**
+ * The date each order's 2 Nov rule is checked against. A heavy edit cancels
+ * the order and creates a new one with metadata.replaces_order_id; the VAT
+ * export (dollup-admin scripts/vat-export.mts) dates the sale by the ROOT
+ * original's created_at, so this does too. An original that can't be found,
+ * or a loop, gives null (the payment method is then kept).
+ */
+export function resolveRuleDates(
+  rows: { id: string; created_at?: string | Date | null; metadata?: Record<string, unknown> | null }[],
+): Map<string, string | null> {
+  const byId = new Map(rows.map((r) => [r.id, r]))
+  const out = new Map<string, string | null>()
+  for (const row of rows) {
+    const seen = new Set<string>([row.id])
+    let cur = row
+    let date: string | null = null
+    for (;;) {
+      const rid = replacesId(cur.metadata)
+      if (!rid) {
+        date = iso(cur.created_at)
+        break
+      }
+      const prev = byId.get(rid)
+      if (!prev || seen.has(rid)) break
+      seen.add(rid)
+      cur = prev
+    }
+    out.set(row.id, date)
+  }
+  return out
+}
+
+function toSnapshot(row: OrderRow, ruleDate: string | null): OrderSnapshot {
   const metadata = (row.metadata ?? {}) as Record<string, unknown>
-  const created = row.created_at ? new Date(row.created_at) : new Date(0)
   return {
     id: row.id,
     displayId: typeof row.display_id === "number" ? row.display_id : null,
-    createdAt: created.toISOString(),
+    createdAt: iso(row.created_at),
+    ruleDate,
     metadata,
     delivered: isDeliveredSnapshot(
       (row.fulfillments ?? []).filter((f): f is FulfillmentLike => !!f),
@@ -87,23 +128,44 @@ export async function loadOrderSnapshots(
         },
       }
 
-  const { data } = await query.graph({
-    entity: "order",
-    fields: [
-      "id",
-      "display_id",
-      "status",
-      "created_at",
-      "metadata",
-      "fulfillments.canceled_at",
-      "fulfillments.delivered_at",
-    ],
-    filters,
-  })
+  const fields = [
+    "id",
+    "display_id",
+    "status",
+    "created_at",
+    "metadata",
+    "fulfillments.canceled_at",
+    "fulfillments.delivered_at",
+  ]
+  const { data } = await query.graph({ entity: "order", fields, filters })
+  const rows = ((data ?? []) as unknown as (OrderRow | null)[]).filter(
+    (o): o is OrderRow => !!o,
+  )
+
+  // Heavy-edit originals (canceled, possibly older than the window) are
+  // needed only for their creation dates: fetch the missing ones by id.
+  const all = new Map(rows.map((r) => [r.id, r]))
+  for (let round = 0; round < 5; round++) {
+    const missing = [...all.values()]
+      .map((r) => replacesId(r.metadata))
+      .filter((id): id is string => !!id && !all.has(id))
+    if (missing.length === 0) break
+    const { data: originals } = await query.graph({
+      entity: "order",
+      fields: ["id", "created_at", "metadata"],
+      filters: { id: [...new Set(missing)] },
+    })
+    const found = ((originals ?? []) as unknown as (OrderRow | null)[]).filter(
+      (o): o is OrderRow => !!o,
+    )
+    if (found.length === 0) break
+    for (const o of found) all.set(o.id, o)
+  }
+  const ruleDates = resolveRuleDates([...all.values()])
 
   const wanted = filter.rapidoNumbers ? new Set(filter.rapidoNumbers) : null
-  return ((data ?? []) as unknown as (OrderRow | null)[])
-    .filter((o): o is OrderRow => !!o && o.status !== "canceled")
-    .map(toSnapshot)
+  return rows
+    .filter((o) => o.status !== "canceled")
+    .map((o) => toSnapshot(o, ruleDates.get(o.id) ?? null))
     .filter((s) => !wanted || wanted.has(pickRapidoNumber(s.metadata) ?? ""))
 }

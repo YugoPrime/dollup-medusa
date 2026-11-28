@@ -47,7 +47,9 @@ export const POST = async (
 
     let applied = 0
     let errors: string[] = []
-    if (body.apply && !plan.alreadyApplied) {
+    // Per line: a part-failed apply, a payment that failed, or an RPD linked
+    // after the first upload is applied on re-upload; applied lines are skipped.
+    if (body.apply && plan.lines.some((l) => l.orderId && !l.applied)) {
       ;({ applied, errors } = await applySettlement(req.scope, statement, plan))
     }
     res.json({ plan, applied, errors })
