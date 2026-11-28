@@ -13,13 +13,15 @@ import type ReviewModuleService from "../../../modules/review/service"
  * GET /admin/reviews?filter=to_check|all (default all)
  *
  * Auth: admin user (global /admin/* middleware).
- * Submitted reviews, newest first: `{ reviews: [{ id, display_id, email, kind,
- * words, consent_website, consent_stories, created_at, words_points,
+ * Submitted reviews, newest first: `{ reviews: [{ id, display_id, email, phone,
+ * first_name, kind, words, consent_website, consent_stories, created_at, words_points,
  * points_taken_back, photos: [{ id, product_title, url, status, points }] }],
  * to_check }`. `to_check` reviews have at least one pending photo; the
  * `to_check` count (pending photos) is always returned. Consents are always
  * true since 30 Nov (sending the review = agreeing); shown as "Agreed by
  * sending". `url` is null for a rejected photo (its R2 object is deleted).
+ * `phone` / `first_name` come from the order's shipping address (null when
+ * blank), for the "Ask for Facebook" WhatsApp button.
  */
 export const GET = async (req: AuthenticatedMedusaRequest, res: MedusaResponse) => {
   const raw = (req.query ?? {}).filter

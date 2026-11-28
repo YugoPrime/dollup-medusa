@@ -743,8 +743,14 @@ describe("loadStaffReviews", () => {
   function staffSetup() {
     const query = fakeQuery({
       order: [
-        { id: "order_1", display_id: 1203, email: "dm-1@dollupboutique.local" },
-        { id: "order_2", display_id: 1204, email: "web@example.com" },
+        {
+          id: "order_1",
+          display_id: 1203,
+          email: "dm-1@dollupboutique.local",
+          shipping_address: { first_name: " Anaïs ", last_name: "Lebon", phone: " +230 5700 0000 " },
+        },
+        // A website order with no shipping address (or blank fields): nulls, never "".
+        { id: "order_2", display_id: 1204, email: "web@example.com", shipping_address: { first_name: "", phone: null } },
       ],
       customer: [{ id: "cus_1", email: "anais@example.com" }],
     })
@@ -792,6 +798,19 @@ describe("loadStaffReviews", () => {
     ])
     // The account that got the points, not the DM placeholder on the order.
     expect(result.reviews[1]).toMatchObject({ display_id: 1203, email: "anais@example.com", kind: "words", photos: [] })
+  })
+
+  it("phone and first name come from the order's shipping address, in the same order query", async () => {
+    const s = staffSetup()
+    const result = await loadStaffReviews(s.deps, "all")
+    expect(result.reviews.find((r) => r.id === "rev_old")).toMatchObject({ phone: "+230 5700 0000", first_name: "Anaïs" })
+    expect(result.reviews.find((r) => r.id === "rev_new")).toMatchObject({ phone: null, first_name: null })
+
+    const orderCalls = s.query.graph.mock.calls.filter((c: any[]) => c[0].entity === "order")
+    expect(orderCalls).toHaveLength(1)
+    expect(orderCalls[0][0].fields).toEqual(
+      expect.arrayContaining(["display_id", "email", "shipping_address.phone", "shipping_address.first_name"]),
+    )
   })
 
   it("to_check: only reviews with a pending photo", async () => {

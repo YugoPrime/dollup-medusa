@@ -14,6 +14,7 @@ import {
   type QueueOrder,
   type QueueRow,
   type StaffReview,
+  type StaffReviewOrder,
 } from "./review-staff"
 import type { OrderForReview } from "./review-submit"
 
@@ -330,7 +331,7 @@ export async function loadStaffReviews(
     deps.reviews.listReviewRequests({ id: requestIds }, { select: ["id", "kind"] }),
     deps.query.graph({
       entity: "order",
-      fields: ["id", "display_id", "email"],
+      fields: ["id", "display_id", "email", "shipping_address.phone", "shipping_address.first_name"],
       filters: { id: orderIds },
       pagination: { take: orderIds.length },
     }),
@@ -342,10 +343,21 @@ export async function loadStaffReviews(
     }),
   ])
 
-  const orders = new Map<string, { display_id: number | null; email: string | null }>()
-  for (const o of (orderData.data ?? []) as { id: string; display_id?: number | null; email?: string | null }[]) {
+  const orders = new Map<string, StaffReviewOrder>()
+  type RawStaffOrder = {
+    id: string
+    display_id?: number | null
+    email?: string | null
+    shipping_address?: { phone?: string | null; first_name?: string | null } | null
+  }
+  for (const o of (orderData.data ?? []) as (RawStaffOrder | null)[]) {
     if (!o) continue
-    orders.set(o.id, { display_id: o.display_id != null ? Number(o.display_id) : null, email: o.email ?? null })
+    orders.set(o.id, {
+      display_id: o.display_id != null ? Number(o.display_id) : null,
+      email: o.email ?? null,
+      phone: o.shipping_address?.phone?.trim() || null,
+      first_name: o.shipping_address?.first_name?.trim() || null,
+    })
   }
   const customerEmails = new Map<string, string>()
   for (const c of (customerData.data ?? []) as { id: string; email?: string | null }[]) {

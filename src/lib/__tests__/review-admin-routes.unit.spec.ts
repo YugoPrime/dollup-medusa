@@ -140,7 +140,15 @@ describe("GET /admin/reviews", () => {
     const body = res.json.mock.calls[0][0]
     expect(body.to_check).toBe(1)
     expect(body.reviews).toHaveLength(1)
-    expect(body.reviews[0]).toMatchObject({ id: "rev_1", display_id: 1203, consent_website: true, consent_stories: true })
+    expect(body.reviews[0]).toMatchObject({
+      id: "rev_1",
+      display_id: 1203,
+      consent_website: true,
+      consent_stories: true,
+      // For "Ask for Facebook" (WhatsApp): from the order's shipping address.
+      phone: "+230 5700 0000",
+      first_name: "Anaïs",
+    })
   })
 })
 

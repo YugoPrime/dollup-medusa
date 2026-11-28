@@ -329,6 +329,9 @@ export type StaffReview = {
   id: string
   display_id: number | null
   email: string | null
+  /** The order's shipping_address phone / first name (for "Ask for Facebook"); null when blank. */
+  phone: string | null
+  first_name: string | null
   kind: ReviewKind
   words: string | null
   consent_website: boolean
@@ -344,16 +347,24 @@ export function photoUrl(key: string, base: string = process.env.R2_PUBLIC_URL ?
   return `${base.replace(/\/$/, "")}/${key}`
 }
 
+/** What the staff list needs from a review's order (one batched order query). */
+export type StaffReviewOrder = {
+  display_id: number | null
+  email: string | null
+  phone: string | null
+  first_name: string | null
+}
+
 /**
  * Shapes reviews for the staff list. `email` is the account that got the
  * points; the order's email (a `.local` placeholder on DM orders) only when the
- * account can't be found.
+ * account can't be found. `phone` and `first_name` are the order's.
  */
 export function buildStaffReviews(input: {
   reviews: ReviewDTO[]
   photos: ReviewPhotoDTO[]
   requests: ReviewRequestDTO[]
-  orders: Map<string, { display_id: number | null; email: string | null }>
+  orders: Map<string, StaffReviewOrder>
   customerEmails: Map<string, string>
 }): StaffReview[] {
   const kinds = new Map(input.requests.map((r) => [r.id, r.kind]))
@@ -370,6 +381,8 @@ export function buildStaffReviews(input: {
       id: r.id,
       display_id: order?.display_id ?? null,
       email: input.customerEmails.get(r.customer_id) ?? order?.email ?? null,
+      phone: order?.phone ?? null,
+      first_name: order?.first_name ?? null,
       kind: kinds.get(r.request_id) ?? (photos.length > 0 ? "photo" : "words"),
       words: r.words ?? null,
       consent_website: r.consent_website === true,
