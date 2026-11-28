@@ -1,0 +1,299 @@
+/**
+ * Rapido settlement statements (the Statement PDF from Rapido → Finance,
+ * parsed by dollup-admin into RapidoStatement). Pure: plan what applying one
+ * means for each order, validate the body, group history.
+ *
+ * Rules (spec section 3):
+ * - Each cash line's order records the settlement and how the customer paid.
+ * - Bank statement → "Juice / Bank Transfer", cash statement → "Cash": the
+ *   statement wins over a staff-default method, because uploading is Rahvi's
+ *   own act. Never for orders created before 2 Nov 2026 (filed VAT quarters),
+ *   never for Card / Other.
+ * - An order not marked paid yet gets marked paid for its line's COD.
+ * - Prepaid orders come only from the statement's note and are never changed.
+ * - A statement already recorded on any of its orders is "already applied".
+ *
+ * RapidoStatement must stay identical to dollup-admin src/lib/rapido-statement.ts.
+ */
+import { pickRapidoNumber } from "./find-orders"
+import {
+  BANK_METHOD,
+  isBankMethod,
+  paymentRuleApplies,
+  type OrderSnapshot,
+} from "./sync-plan"
+
+export type RapidoStatement = {
+  statementNo: string
+  settlementDate: string
+  coveredFrom: string
+  coveredTo: string
+  via: "bank" | "cash"
+  reference: string | null
+  lines: {
+    orderNumber: string
+    date: string
+    customerPaid: "Cash" | "Juice"
+    cod: number
+  }[]
+  prepaidOrderNumbers: string[]
+  grossCod: number
+  codFee: number
+  invoiceDeduction: number
+  net: number
+}
+
+export type SettlementLine = {
+  orderNumber: string
+  orderId: string | null
+  displayId: number | null
+  customerPaid: "Cash" | "Juice"
+  cod: number
+  methodFrom: string | null
+  methodTo: string | null
+  markPaid: boolean
+  note: string | null
+}
+
+export type SettlementPlan = {
+  alreadyApplied: boolean
+  lines: SettlementLine[]
+  notFound: string[]
+  prepaid: string[]
+}
+
+/** What each order of a statement stores (metadata.rapido_settlement). */
+export type SettlementSummary = {
+  no: string
+  date: string
+  via: "bank" | "cash"
+  ref: string | null
+  grossCod: number
+  codFee: number
+  invoiceDeduction: number
+  net: number
+  /** This order's own COD in the statement. */
+  cod: number
+}
+
+const NEVER_CHANGED = new Set(["Card", "Other"])
+
+function settlementNo(meta: Record<string, unknown>): string | null {
+  const s = meta.rapido_settlement
+  if (s && typeof s === "object" && typeof (s as { no?: unknown }).no === "string") {
+    return (s as { no: string }).no
+  }
+  return null
+}
+
+export function planSettlement(
+  statement: RapidoStatement,
+  orders: OrderSnapshot[],
+): SettlementPlan {
+  const byNumber = new Map<string, OrderSnapshot[]>()
+  for (const o of orders) {
+    const n = pickRapidoNumber(o.metadata)
+    if (!n) continue
+    byNumber.set(n, [...(byNumber.get(n) ?? []), o])
+  }
+
+  const target = statement.via === "cash" ? "Cash" : BANK_METHOD
+  const notFound: string[] = []
+
+  const lines = statement.lines.map((line): SettlementLine => {
+    const base: SettlementLine = {
+      orderNumber: line.orderNumber,
+      orderId: null,
+      displayId: null,
+      customerPaid: line.customerPaid,
+      cod: line.cod,
+      methodFrom: null,
+      methodTo: null,
+      markPaid: false,
+      note: null,
+    }
+    const matches = byNumber.get(line.orderNumber) ?? []
+    if (matches.length === 0) {
+      notFound.push(line.orderNumber)
+      return { ...base, note: "not linked to a Doll Up order" }
+    }
+    if (matches.length > 1) {
+      const ids = matches.map((m) => `#${m.displayId ?? "?"}`).join(", ")
+      return { ...base, note: `carried by ${matches.length} orders (${ids}): keep it on one` }
+    }
+
+    const o = matches[0]
+    const method =
+      typeof o.metadata.payment_method === "string" && o.metadata.payment_method !== ""
+        ? o.metadata.payment_method
+        : null
+    let methodTo: string | null = null
+    let note: string | null = null
+
+    if (!paymentRuleApplies(o.createdAt)) {
+      note = "before 2 Nov: payment method kept"
+    } else if (method && NEVER_CHANGED.has(method)) {
+      note = `${method}: payment method kept`
+    } else if (statement.via === "bank" ? !isBankMethod(method) : method !== "Cash") {
+      methodTo = target
+    }
+
+    return {
+      ...base,
+      orderId: o.id,
+      displayId: o.displayId,
+      methodFrom: method,
+      methodTo,
+      markPaid: o.metadata.sale_type !== "paid",
+      note,
+    }
+  })
+
+  return {
+    alreadyApplied: orders.some((o) => settlementNo(o.metadata) === statement.statementNo),
+    lines,
+    notFound,
+    prepaid: [...statement.prepaidOrderNumbers],
+  }
+}
+
+/** The metadata patch for one matched line (payment handled separately). */
+export function settlementPatch(
+  statement: RapidoStatement,
+  line: SettlementLine,
+): Record<string, unknown> {
+  const summary: SettlementSummary = {
+    no: statement.statementNo,
+    date: statement.settlementDate,
+    via: statement.via,
+    ref: statement.reference,
+    grossCod: statement.grossCod,
+    codFee: statement.codFee,
+    invoiceDeduction: statement.invoiceDeduction,
+    net: statement.net,
+    cod: line.cod,
+  }
+  const patch: Record<string, unknown> = {
+    rapido_settlement: summary,
+    rapido_customer_paid: line.customerPaid,
+  }
+  if (line.methodTo) patch.payment_method = line.methodTo
+  return patch
+}
+
+// ---------------------------------------------------------------- validation
+
+const DAY = /^\d{4}-\d{2}-\d{2}$/
+const RPD = /^RPD-\d{4}-\d+$/
+
+function isNum(v: unknown): v is number {
+  return typeof v === "number" && Number.isFinite(v)
+}
+
+export function validateStatement(input: unknown): RapidoStatement | { error: string } {
+  if (!input || typeof input !== "object") return { error: "statement is missing" }
+  const s = input as Record<string, unknown>
+
+  if (typeof s.statementNo !== "string" || !/^STM-[A-Z0-9]+$/i.test(s.statementNo)) {
+    return { error: "statement no. must look like STM-XXXXXXXX" }
+  }
+  for (const key of ["settlementDate", "coveredFrom", "coveredTo"] as const) {
+    if (typeof s[key] !== "string" || !DAY.test(s[key] as string)) {
+      return { error: `${key} must be a date (yyyy-mm-dd)` }
+    }
+  }
+  if (s.via !== "bank" && s.via !== "cash") return { error: "via must be bank or cash" }
+  if (s.reference !== null && typeof s.reference !== "string") {
+    return { error: "reference must be text or null" }
+  }
+  if (!Array.isArray(s.lines) || s.lines.length > 500) {
+    return { error: "lines must be a list" }
+  }
+  const lines: RapidoStatement["lines"] = []
+  for (const raw of s.lines) {
+    const l = (raw ?? {}) as Record<string, unknown>
+    if (typeof l.orderNumber !== "string" || !RPD.test(l.orderNumber)) {
+      return { error: "each line needs an RPD number" }
+    }
+    if (typeof l.date !== "string" || !DAY.test(l.date)) {
+      return { error: `line ${l.orderNumber}: date must be yyyy-mm-dd` }
+    }
+    if (l.customerPaid !== "Cash" && l.customerPaid !== "Juice") {
+      return { error: `line ${l.orderNumber}: customer paid must be Cash or Juice` }
+    }
+    if (!isNum(l.cod) || l.cod < 0) {
+      return { error: `line ${l.orderNumber}: COD must be a positive amount` }
+    }
+    lines.push({
+      orderNumber: l.orderNumber,
+      date: l.date,
+      customerPaid: l.customerPaid,
+      cod: l.cod,
+    })
+  }
+  if (
+    !Array.isArray(s.prepaidOrderNumbers) ||
+    !s.prepaidOrderNumbers.every((n) => typeof n === "string" && RPD.test(n))
+  ) {
+    return { error: "prepaid orders must be a list of RPD numbers" }
+  }
+  for (const key of ["grossCod", "codFee", "invoiceDeduction", "net"] as const) {
+    if (!isNum(s[key])) return { error: `${key} must be a number` }
+  }
+
+  return {
+    statementNo: s.statementNo,
+    settlementDate: s.settlementDate as string,
+    coveredFrom: s.coveredFrom as string,
+    coveredTo: s.coveredTo as string,
+    via: s.via,
+    reference: s.reference as string | null,
+    lines,
+    prepaidOrderNumbers: [...(s.prepaidOrderNumbers as string[])],
+    grossCod: s.grossCod as number,
+    codFee: s.codFee as number,
+    invoiceDeduction: s.invoiceDeduction as number,
+    net: s.net as number,
+  }
+}
+
+// ------------------------------------------------------------------- history
+
+export type SettlementHistoryRow = Omit<SettlementSummary, "cod"> & {
+  orders: { id: string; displayId: number | null; orderNumber: string; cod: number }[]
+}
+
+export function groupSettlements(
+  rows: { id: string; display_id?: number | null; metadata?: Record<string, unknown> | null }[],
+): SettlementHistoryRow[] {
+  const groups = new Map<string, SettlementHistoryRow>()
+  for (const r of rows) {
+    const meta = r.metadata ?? {}
+    const s = meta.rapido_settlement as Partial<SettlementSummary> | undefined
+    if (!s || typeof s !== "object" || typeof s.no !== "string") continue
+    let g = groups.get(s.no)
+    if (!g) {
+      g = {
+        no: s.no,
+        date: typeof s.date === "string" ? s.date : "",
+        via: s.via === "cash" ? "cash" : "bank",
+        ref: typeof s.ref === "string" ? s.ref : null,
+        grossCod: Number(s.grossCod ?? 0),
+        codFee: Number(s.codFee ?? 0),
+        invoiceDeduction: Number(s.invoiceDeduction ?? 0),
+        net: Number(s.net ?? 0),
+        orders: [],
+      }
+      groups.set(s.no, g)
+    }
+    g.orders.push({
+      id: r.id,
+      displayId: typeof r.display_id === "number" ? r.display_id : null,
+      orderNumber: pickRapidoNumber(meta) ?? "",
+      cod: Number(s.cod ?? 0),
+    })
+  }
+  return [...groups.values()].sort(
+    (a, b) => b.date.localeCompare(a.date) || b.no.localeCompare(a.no),
+  )
+}
