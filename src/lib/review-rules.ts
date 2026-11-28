@@ -37,6 +37,25 @@ export function productKind(p: ProductLike | null): ReviewKind | null {
   return "photo"
 }
 
+/**
+ * dollup-admin's auto-appended DM order lines, titled exactly as it writes them
+ * (dollup-admin src/lib/admin-order-lines.ts: DELIVERY_LINE_RE, DISCOUNT_TITLE,
+ * ADJUSTMENT_TITLE; legacy delivery lines were `Delivery — ${deliveryMethod}...`).
+ */
+const ADMIN_DELIVERY_LINE_RE = /^Delivery\s—/
+const ADMIN_AUTO_TITLES = new Set(["Discount", "Adjustment"])
+
+/**
+ * A DM order's money line (delivery, discount, total adjustment), not an item:
+ * never shown on the review page nor in the staff list. Only a line with no
+ * product can be one.
+ */
+export function isAdminAutoLine(item: { title?: string | null; product_id?: string | null }): boolean {
+  if (item.product_id) return false
+  const title = item.title ?? ""
+  return ADMIN_DELIVERY_LINE_RE.test(title) || ADMIN_AUTO_TITLES.has(title)
+}
+
 /** Most private line wins; an order with no products is "words". */
 export function orderKind(products: (ProductLike | null)[]): ReviewKind {
   let best: ReviewKind | null = null

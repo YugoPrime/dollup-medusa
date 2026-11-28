@@ -434,6 +434,24 @@ describe("buildPublicRequest", () => {
     expect(result.items).toHaveLength(2)
   })
 
+  it("dollup-admin auto lines (Discount, Adjustment, Delivery) never show, not even as Other item", () => {
+    const auto = (title: string): Item => ({ title, thumbnail: null, product_id: null, product: null })
+    const result = buildPublicRequest(
+      makeOrder([dressA, auto("Discount"), auto("Adjustment"), auto("Delivery — Home Delivery")]),
+      makeRequest("photo"),
+      NOW,
+    )
+    expect(result.items).toEqual([
+      {
+        type: "product",
+        title: "Satin Midi Dress",
+        thumbnail: "https://cdn/a.jpg",
+        product_id: "prod_a",
+        photo_allowed: true,
+      },
+    ])
+  })
+
   it("a product that no longer exists shows as Other item", () => {
     const gone: Item = { title: "Silk Teddy", thumbnail: "https://cdn/teddy.jpg", product_id: "prod_gone", product: null }
     const result = buildPublicRequest(makeOrder([gone]), makeRequest("words"), NOW)

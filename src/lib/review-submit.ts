@@ -11,6 +11,7 @@ import {
   MIN_WORDS,
   REVIEW_POINTS,
   displayName,
+  isAdminAutoLine,
   productKind,
   requestStatus,
   wordsPoints,
@@ -168,6 +169,7 @@ export function buildPublicRequest(
   if (status === "open") {
     const seen = new Set<string>()
     for (const item of order.items) {
+      if (isAdminAutoLine(item)) continue
       if (!item.product_id || !item.product) {
         items.push({ type: "other" })
         continue

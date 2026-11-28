@@ -8,6 +8,7 @@ import { addDaysToMauritiusDate, mauritiusToday } from "./mauritius-date"
 import {
   REMIND_AFTER_DAYS,
   REVIEW_POINTS,
+  isAdminAutoLine,
   isAskable,
   orderKind,
   productKind,
@@ -53,14 +54,6 @@ export type QueueContext = {
 
 export const DISCREET_ITEM = "Discreet item"
 
-/** dollup-admin's auto-appended DM lines (src/lib/admin-order-lines.ts): never an item. */
-const DELIVERY_LINE_RE = /^Delivery\s—/
-const AUTO_LINE_TITLES = new Set(["Discount", "Adjustment"])
-
-function isAutoLine(title: string): boolean {
-  return DELIVERY_LINE_RE.test(title) || AUTO_LINE_TITLES.has(title)
-}
-
 /** The manual "As worn by you" points staff gave before the review link existed. */
 const MANUAL_REVIEW_RE = /As worn by you #(\d+)/
 
@@ -85,8 +78,9 @@ function queueItems(order: QueueOrder): string[] {
   const seen = new Set<string>()
   for (const item of order.items) {
     const title = item.title ?? ""
+    if (isAdminAutoLine(item)) continue
     if (!item.product_id) {
-      if (!isAutoLine(title)) out.push(title)
+      out.push(title)
       continue
     }
     if (seen.has(item.product_id)) continue

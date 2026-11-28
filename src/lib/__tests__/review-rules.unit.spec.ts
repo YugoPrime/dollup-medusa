@@ -1,5 +1,6 @@
 import {
   displayName,
+  isAdminAutoLine,
   isAskable,
   isNonWebsiteOrder,
   newReviewToken,
@@ -15,6 +16,29 @@ const cat = (handle: string, parent?: string) => ({ handle, parent_category: par
 const dress = { categories: [cat("dresses", "clothing")] }
 const pj = { categories: [cat("pajamas", "lingerie")] }
 const ad = { categories: [cat("intimates", "women")] }
+
+describe("isAdminAutoLine", () => {
+  const line = (title: string, product_id: string | null = null) => ({ title, product_id })
+
+  it("matches the lines dollup-admin appends to DM orders", () => {
+    // admin-order-lines.ts: DELIVERY_LINE_RE /^Delivery\s—/, DISCOUNT_TITLE, ADJUSTMENT_TITLE;
+    // legacy delivery lines were `Delivery — ${deliveryMethod}...`.
+    expect(isAdminAutoLine(line("Discount"))).toBe(true)
+    expect(isAdminAutoLine(line("Adjustment"))).toBe(true)
+    expect(isAdminAutoLine(line("Delivery — Home Delivery"))).toBe(true)
+    expect(isAdminAutoLine(line("Delivery — Express Postage (Rs 200)"))).toBe(true)
+  })
+
+  it("never hides a product line or a real custom line", () => {
+    expect(isAdminAutoLine(line("Discount", "prod_x"))).toBe(false)
+    expect(isAdminAutoLine(line("Delivery — Home Delivery", "prod_x"))).toBe(false)
+    expect(isAdminAutoLine(line("Delivery bag"))).toBe(false)
+    expect(isAdminAutoLine(line("Discounted scarf"))).toBe(false)
+    expect(isAdminAutoLine(line("discount"))).toBe(false)
+    expect(isAdminAutoLine(line("Hem alteration for Mrs X"))).toBe(false)
+    expect(isAdminAutoLine({ title: null, product_id: null })).toBe(false)
+  })
+})
 
 describe("review rules", () => {
   it("classifies products", () => {
