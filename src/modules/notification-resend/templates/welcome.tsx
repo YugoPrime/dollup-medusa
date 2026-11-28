@@ -82,7 +82,7 @@ export default function WelcomeEmail(data: WelcomeEmailData) {
       ) : null}
 
       <Paragraph>
-        Earn {earnRatePer100} points per Rs 100 spent. 1 point = Rs 1 off your next order,
+        Earn {earnRatePer100} points per Rs 100 spent on the website. 1 point = Rs 1 off your next order,
         from {minRedeemPoints} points. Early access drops and member-only offers too.
       </Paragraph>
 

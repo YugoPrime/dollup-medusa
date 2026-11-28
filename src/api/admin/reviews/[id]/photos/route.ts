@@ -4,26 +4,15 @@ import type {
 } from "@medusajs/framework/http"
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 
+import { sendPhotoApprovedEmail } from "../../../../../lib/review-email"
 import { loadDisplayId } from "../../../../../lib/review-load"
-import { decidePhotos, type DecideDeps } from "../../../../../lib/review-staff"
+import { decidePhotos } from "../../../../../lib/review-staff"
 import { sendReviewError } from "../../../../../lib/review-submit"
 import { deletePublicObject } from "../../../../../lib/sourcing/r2-upload"
 import { LOYALTY_MODULE } from "../../../../../modules/loyalty"
 import type LoyaltyModuleService from "../../../../../modules/loyalty/service"
 import { REVIEW_MODULE } from "../../../../../modules/review"
 import type ReviewModuleService from "../../../../../modules/review/service"
-
-type ScopeLike = AuthenticatedMedusaRequest["scope"]
-
-/**
- * TASK 6 REPLACES THIS: the "Your photo points are in" email sender
- * (templates/review-photo-approved.tsx). A no-op until the template lands;
- * decidePhotos already calls it once per save that credited something, and
- * only logs a failure (the points are in either way).
- */
-function photoApprovedEmailSender(_scope: ScopeLike): DecideDeps["sendPhotoApprovedEmail"] {
-  return async () => undefined
-}
 
 /** A list of non-empty strings, `[]` when missing, null when anything else. */
 function idList(value: unknown): string[] | null {
@@ -62,7 +51,7 @@ export const POST = async (req: AuthenticatedMedusaRequest, res: MedusaResponse)
         reviews: req.scope.resolve<ReviewModuleService>(REVIEW_MODULE),
         loyalty: req.scope.resolve<LoyaltyModuleService>(LOYALTY_MODULE),
         deleteObject: deletePublicObject,
-        sendPhotoApprovedEmail: photoApprovedEmailSender(req.scope),
+        sendPhotoApprovedEmail: (a) => sendPhotoApprovedEmail(req.scope, a),
         loadDisplayId: (orderId) => loadDisplayId(query, orderId),
         logger,
       },
