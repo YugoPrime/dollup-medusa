@@ -6,7 +6,12 @@ import {
 import type { Context } from "@medusajs/framework/types"
 import type { EntityManager } from "@medusajs/framework/mikro-orm/knex"
 
-import { LINK_DAYS, newReviewToken, type ReviewKind } from "../../lib/review-rules"
+import {
+  LINK_DAYS,
+  REVIEW_POINTS,
+  newReviewToken,
+  type ReviewKind,
+} from "../../lib/review-rules"
 import ReviewRequest from "./models/review-request"
 import Review from "./models/review"
 import ReviewPhoto from "./models/review-photo"
@@ -155,6 +160,75 @@ class ReviewModuleService extends MedusaService({
       "update review_request set used_at = null, updated_at = now() " +
         "where id = ? and deleted_at is null",
       [id],
+    )
+  }
+
+  /**
+   * Atomic: moves one photo out of `pending` (approved gets its 25 points on
+   * the row). True only for the call that changed it, so two staff saving at
+   * once, or a double click, credit or delete a photo once.
+   */
+  @InjectManager()
+  async decidePhoto(
+    photoId: string,
+    status: "approved" | "rejected",
+    now: Date = new Date(),
+    @MedusaContext() sharedContext?: Context<EntityManager>,
+  ): Promise<boolean> {
+    const points = status === "approved" ? REVIEW_POINTS.photo : 0
+    const rows = await activeManager(sharedContext).execute(
+      "update review_photo set status = ?, points = ?, decided_at = ?, updated_at = now() " +
+        "where id = ? and status = 'pending' and deleted_at is null returning id",
+      [status, points, now, photoId],
+    )
+    return Array.isArray(rows) && rows.length === 1
+  }
+
+  /** Undo of decidePhoto after its credit or R2 delete failed: back to pending, only from `from`. */
+  @InjectManager()
+  async undoPhotoDecision(
+    photoId: string,
+    from: "approved" | "rejected",
+    @MedusaContext() sharedContext?: Context<EntityManager>,
+  ): Promise<boolean> {
+    const rows = await activeManager(sharedContext).execute(
+      "update review_photo set status = 'pending', points = 0, decided_at = null, updated_at = now() " +
+        "where id = ? and status = ? and deleted_at is null returning id",
+      [photoId, from],
+    )
+    return Array.isArray(rows) && rows.length === 1
+  }
+
+  /**
+   * Optimistic guard for a take-back: adds `amount` to points_taken_back only
+   * if it still equals `seen`. True only for the call that changed it.
+   */
+  @InjectManager()
+  async claimTakeBack(
+    reviewId: string,
+    seen: number,
+    amount: number,
+    @MedusaContext() sharedContext?: Context<EntityManager>,
+  ): Promise<boolean> {
+    const rows = await activeManager(sharedContext).execute(
+      "update review set points_taken_back = points_taken_back + ?, updated_at = now() " +
+        "where id = ? and points_taken_back = ? and deleted_at is null returning id",
+      [amount, reviewId, seen],
+    )
+    return Array.isArray(rows) && rows.length === 1
+  }
+
+  /** Undo of claimTakeBack after the loyalty adjustment failed. */
+  @InjectManager()
+  async releaseTakeBack(
+    reviewId: string,
+    amount: number,
+    @MedusaContext() sharedContext?: Context<EntityManager>,
+  ): Promise<void> {
+    await activeManager(sharedContext).execute(
+      "update review set points_taken_back = greatest(0, points_taken_back - ?), updated_at = now() " +
+        "where id = ? and deleted_at is null",
+      [amount, reviewId],
     )
   }
 }
