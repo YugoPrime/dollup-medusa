@@ -15,9 +15,9 @@ import type LoyaltyModuleService from "../modules/loyalty/service"
  *      email (web orders placed before signing up or while logged out).
  *
  *   - Only registered customers (has_account=true), not guest checkout records.
- *   - Welcome is guarded by the account balance: a re-fired event finds the
- *     balance above zero and awards nothing. It runs before the move so the
- *     moved points never block the bonus.
+ *   - Welcome is guarded by its own ledger row (hasWelcomeBonus): a re-fired
+ *     event finds the row and awards nothing, and other credits (a review
+ *     bonus landing first) never cancel it.
  *   - The move is idempotent: moved guest records are at zero, and
  *     moveGuestPoints debits before it credits.
  *   - Each step has its own try/catch: a failing move never costs the bonus.
@@ -51,8 +51,7 @@ export default async function loyaltyWelcomeBonusSubscriber({
   try {
     const settings = await loyaltyService.getSettings()
     const bonus = settings.welcome_bonus_points
-    const account = await loyaltyService.getAccount(customerId)
-    if (bonus > 0 && account.lifetime_earned <= 0 && account.points_balance <= 0) {
+    if (bonus > 0 && !(await loyaltyService.hasWelcomeBonus(customerId))) {
       await loyaltyService.awardPoints(customerId, bonus, {
         reason: `Welcome bonus on signup`,
       })
