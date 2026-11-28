@@ -5,6 +5,7 @@ import {
   createRateLimiter,
   reviewRateLimit,
 } from "../review-rate-limit"
+import middlewares from "../../api/middlewares"
 
 const MIN = 60 * 1000
 
@@ -81,8 +82,21 @@ describe("reviewRateLimit", () => {
     expect(other).toHaveBeenCalled()
   })
 
-  it("has the ruled limits", () => {
-    expect(REVIEW_RATE_LIMITS).toEqual({ view: 60, photo: 20, submit: 10 })
+  it("has the ruled limits: photo and submit only, the GET is not limited", () => {
+    expect(REVIEW_RATE_LIMITS).toEqual({ photo: 20, submit: 10 })
     expect(RATE_LIMIT_MESSAGE).toBe("Too many requests, please try again in a few minutes.")
+  })
+})
+
+describe("review middleware entries", () => {
+  it("limit the photo and submit POSTs only; the GET has no entry", () => {
+    const routes = ((middlewares as any).routes ?? []) as any[]
+    const review = routes.filter((r) => String(r.matcher).startsWith("/store/reviews"))
+    expect(review.map((r) => [r.matcher, r.methods])).toEqual([
+      ["/store/reviews/:token", ["POST"]],
+      ["/store/reviews/:token/photo", ["POST"]],
+    ])
+    expect(review.every((r) => Array.isArray(r.middlewares) && r.middlewares.length === 1)).toBe(true)
+    expect(review[1].bodyParser).toEqual({ sizeLimit: "3mb" })
   })
 })

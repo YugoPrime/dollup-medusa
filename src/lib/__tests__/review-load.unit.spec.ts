@@ -1,11 +1,12 @@
 import { MedusaError } from "@medusajs/framework/utils"
 
-import { loadOrderForReview, loadProductsForReview } from "../review-load"
+import { loadCustomerCreatedAt, loadOrderForReview, loadProductsForReview } from "../review-load"
 import { productKind } from "../review-rules"
 
-function fakeQuery(orders: any[], products: any[]) {
+function fakeQuery(orders: any[], products: any[], customers: any[] = []) {
   return {
     graph: jest.fn(async (input: any) => {
+      if (input.entity === "customer") return { data: customers.filter((c) => c.id === input.filters.id) }
       if (input.entity === "order") return { data: orders.filter((o) => o.id === input.filters.id) }
       if (input.entity === "product") {
         return { data: products.filter((p) => input.filters.id.includes(p.id)) }
@@ -70,5 +71,23 @@ describe("loadOrderForReview", () => {
     const err = await loadOrderForReview(fakeQuery([], []), "order_x").catch((e) => e)
     expect(err.type).toBe(MedusaError.Types.NOT_FOUND)
     expect(err.message).toBe("This link has expired")
+  })
+})
+
+describe("loadCustomerCreatedAt", () => {
+  it("returns the customer's created_at as a Date", async () => {
+    const q = fakeQuery([], [], [{ id: "cus_1", created_at: "2026-11-29T09:58:00.000Z" }])
+    const d = await loadCustomerCreatedAt(q, "cus_1")
+    expect(d?.toISOString()).toBe("2026-11-29T09:58:00.000Z")
+    expect(q.graph.mock.calls[0][0]).toMatchObject({
+      entity: "customer",
+      fields: ["id", "created_at"],
+      filters: { id: "cus_1" },
+    })
+  })
+
+  it("null for an unknown customer or a bad date", async () => {
+    expect(await loadCustomerCreatedAt(fakeQuery([], [], []), "cus_x")).toBeNull()
+    expect(await loadCustomerCreatedAt(fakeQuery([], [], [{ id: "cus_1", created_at: "nope" }]), "cus_1")).toBeNull()
   })
 })

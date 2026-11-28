@@ -4,7 +4,7 @@ import type {
 } from "@medusajs/framework/http"
 import { ContainerRegistrationKeys, MedusaError } from "@medusajs/framework/utils"
 
-import { loadOrderForReview } from "../../../../lib/review-load"
+import { loadCustomerCreatedAt, loadOrderForReview } from "../../../../lib/review-load"
 import {
   REVIEW_MESSAGES,
   getPublicRequest,
@@ -20,7 +20,8 @@ import type ReviewModuleService from "../../../../modules/review/service"
 /**
  * GET /store/reviews/:token — public (no sign-in): what the review page shows.
  * Private and custom lines carry no title or image. 404 for an unknown token.
- * Rate-limited per IP in src/api/middlewares.ts.
+ * Not rate-limited: the storefront server-renders it (one IP for everyone) and
+ * the 256-bit token can't be guessed. A skipped request reads as expired.
  */
 export const GET = async (req: MedusaStoreRequest, res: MedusaResponse) => {
   try {
@@ -59,6 +60,7 @@ export const POST = async (req: MedusaStoreRequest, res: MedusaResponse) => {
         reviews: req.scope.resolve<ReviewModuleService>(REVIEW_MODULE),
         loyalty: req.scope.resolve<LoyaltyModuleService>(LOYALTY_MODULE),
         loadOrder: (id) => loadOrderForReview(query, id),
+        loadCustomerCreatedAt: (id) => loadCustomerCreatedAt(query, id),
       },
       { ...body, token: req.params.token, customerId },
     )

@@ -41,7 +41,12 @@ export const POST = async (req: MedusaStoreRequest, res: MedusaResponse) => {
         base64: body.base64,
       },
     )
-    await uploadPublicObject({ key: photo.key, body: photo.body, contentType: photo.contentType })
+    await uploadPublicObject({
+      key: photo.key,
+      body: photo.body,
+      contentType: photo.contentType,
+      cacheControl: photo.cacheControl, // no-store: a rejected photo must 404 at once
+    })
     res.json({ photo_key: photo.key })
   } catch (err) {
     sendReviewError(res, err, req.scope.resolve("logger"))

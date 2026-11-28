@@ -1,11 +1,15 @@
 /**
- * Per-IP fixed-window rate limit for the public review routes (the token is
- * the only credential). In memory: the backend runs as one container, so a
- * redeploy just resets the counts.
+ * Per-IP fixed-window rate limit for the review photo + submit routes. In
+ * memory: the backend runs as one container, so a redeploy just resets the
+ * counts.
  */
 
 export const REVIEW_RATE_WINDOW_MS = 10 * 60 * 1000
-export const REVIEW_RATE_LIMITS = { view: 60, photo: 20, submit: 10 }
+/**
+ * Browser-side POSTs only (real customer IPs). The GET is deliberately not
+ * limited: the storefront server-renders it, so every view shares one IP.
+ */
+export const REVIEW_RATE_LIMITS = { photo: 20, submit: 10 }
 export const RATE_LIMIT_MESSAGE = "Too many requests, please try again in a few minutes."
 
 export type RateLimiter = {

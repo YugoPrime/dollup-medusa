@@ -30,11 +30,18 @@ export type UploadInput = {
 
 export type UploadResult = { key: string; url: string }
 
-/** Puts `body` at `key` in the public R2 bucket (overwrites) and returns its public URL. */
+export const IMMUTABLE_CACHE_CONTROL = "public, max-age=31536000, immutable"
+
+/**
+ * Puts `body` at `key` in the public R2 bucket (overwrites) and returns its public URL.
+ * `cacheControl` defaults to a year, immutable; pass `no-store` for an object
+ * that may be deleted later (a pending review photo), so no edge keeps it.
+ */
 export async function uploadPublicObject(input: {
   key: string
   body: Buffer
   contentType: string
+  cacheControl?: string
 }): Promise<string> {
   const bucket = process.env.R2_BUCKET
   const publicBase = process.env.R2_PUBLIC_URL
@@ -47,7 +54,7 @@ export async function uploadPublicObject(input: {
       Key: input.key,
       Body: input.body,
       ContentType: input.contentType,
-      CacheControl: "public, max-age=31536000, immutable",
+      CacheControl: input.cacheControl ?? IMMUTABLE_CACHE_CONTROL,
     }),
   )
   return `${publicBase.replace(/\/$/, "")}/${input.key}`

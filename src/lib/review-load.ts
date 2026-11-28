@@ -91,6 +91,22 @@ export function toOrderForReview(o: RawOrder, products: Map<string, ProductLike>
   }
 }
 
+/** The customer record's created_at, or null when there is no such customer (or no usable date). */
+export async function loadCustomerCreatedAt(
+  query: ReviewQuery,
+  customerId: string,
+): Promise<Date | null> {
+  const { data } = await query.graph({
+    entity: "customer",
+    fields: ["id", "created_at"],
+    filters: { id: customerId },
+  })
+  const raw = (data ?? [])[0]?.created_at
+  if (!raw) return null
+  const d = new Date(raw)
+  return Number.isNaN(d.getTime()) ? null : d
+}
+
 /** One order with its items and their products, classified by review-rules. */
 export async function loadOrderForReview(
   query: ReviewQuery,

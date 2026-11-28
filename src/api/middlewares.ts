@@ -108,16 +108,12 @@ export default defineMiddlewares({
       bodyParser: { sizeLimit: "2mb" },
     },
     {
-      // Review page view: public, the token is the only credential, so
-      // rate-limit per IP (src/lib/review-rate-limit.ts). Method-specific
-      // matchers are exact paths: this one doesn't cover /photo.
-      matcher: "/store/reviews/:token",
-      methods: ["GET"],
-      middlewares: [reviewRateLimit(REVIEW_RATE_LIMITS.view)],
-    },
-    {
-      // Review submit. Sign-in is checked in the route (the /store/* router
-      // runs customer auth with allowUnauthenticated, as for /store/loyalty/me).
+      // Review submit: rate-limited per IP (src/lib/review-rate-limit.ts).
+      // Sign-in is checked in the route (the /store/* router runs customer
+      // auth with allowUnauthenticated, as for /store/loyalty/me).
+      // Method-specific matchers are exact paths: this one doesn't cover /photo.
+      // The GET is NOT limited: the storefront server-renders it from one IP,
+      // and a 256-bit token can't be guessed.
       matcher: "/store/reviews/:token",
       methods: ["POST"],
       middlewares: [reviewRateLimit(REVIEW_RATE_LIMITS.submit)],

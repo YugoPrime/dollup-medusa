@@ -123,8 +123,10 @@ function setup(kind: ReviewKind, items: Item[], over: Partial<ReviewRequestDTO> 
   const loyalty = fakeLoyalty()
   const order = makeOrder(items)
   const loadOrder = jest.fn(async () => order)
-  const deps = { reviews, loyalty, loadOrder } as unknown as SubmitDeps
-  return { request, reviews, loyalty, order, loadOrder, deps }
+  // Default: an account created 2 minutes ago (just signed up on the review page).
+  const loadCustomerCreatedAt = jest.fn(async (): Promise<Date | null> => new Date(NOW.getTime() - 2 * 60 * 1000))
+  const deps = { reviews, loyalty, loadOrder, loadCustomerCreatedAt } as unknown as SubmitDeps
+  return { request, reviews, loyalty, order, loadOrder, loadCustomerCreatedAt, deps }
 }
 
 const HEX = "0123456789abcdef0123456789abcdef"
@@ -240,6 +242,20 @@ describe("submitReview", () => {
     expect(s.loyalty.adjustPoints).not.toHaveBeenCalled()
   })
 
+  it("words over 2000 characters after trimming are refused; 2000 is fine", async () => {
+    const long = setup("words", [pajamas])
+    const err = await submitReview(long.deps, input({ words: `  ${"a".repeat(2001)}  ` }), NOW).catch((e) => e)
+    expect(err.type).toBe(MedusaError.Types.INVALID_DATA)
+    expect(err.message).toBe("Please keep your review under 2000 characters.")
+    expect(long.reviews.claimRequest).not.toHaveBeenCalled()
+    expect(long.reviews.createReviews).not.toHaveBeenCalled()
+
+    const max = setup("words", [pajamas])
+    await expect(submitReview(max.deps, input({ words: `  ${"a".repeat(2000)}  ` }), NOW)).resolves.toMatchObject({
+      points_now: 50,
+    })
+  })
+
   it("names the minimum in the words message", async () => {
     const s = setup("photo", [dressA])
     await expect(submitReview(s.deps, input({ words: "a".repeat(14) }), NOW)).rejects.toThrow(
@@ -326,6 +342,39 @@ describe("submitReview", () => {
     expect(s.reviews.releaseRequest).toHaveBeenCalledWith("revreq_1")
   })
 
+  it("skipped link is closed: This link has expired, nothing created", async () => {
+    const s = setup("photo", [dressA], { skipped_at: new Date(NOW.getTime() - DAY) })
+    const err = await submitReview(s.deps, input(), NOW).catch((e) => e)
+    expect(err.type).toBe(MedusaError.Types.NOT_ALLOWED)
+    expect(err.message).toBe("This link has expired")
+    expect(s.reviews.claimRequest).not.toHaveBeenCalled()
+    expect(s.reviews.createReviews).not.toHaveBeenCalled()
+    expect(s.loyalty.adjustPoints).not.toHaveBeenCalled()
+  })
+
+  it("an older account with no welcome row: welcome not pending", async () => {
+    const s = setup("photo", [dressA])
+    s.loyalty.hasWelcomeBonus.mockResolvedValue(false)
+    s.loadCustomerCreatedAt.mockResolvedValue(new Date(NOW.getTime() - 11 * 60 * 1000))
+    const result = await submitReview(s.deps, input(), NOW)
+    expect(result).toMatchObject({ welcome_pending: false, welcome_bonus: 100 })
+  })
+
+  it("no customer record found: welcome not pending", async () => {
+    const s = setup("photo", [dressA])
+    s.loyalty.hasWelcomeBonus.mockResolvedValue(false)
+    s.loadCustomerCreatedAt.mockResolvedValue(null)
+    const result = await submitReview(s.deps, input(), NOW)
+    expect(result.welcome_pending).toBe(false)
+  })
+
+  it("a new account that already has its welcome row: not pending", async () => {
+    const s = setup("photo", [dressA])
+    const result = await submitReview(s.deps, input(), NOW)
+    expect(s.loadCustomerCreatedAt).toHaveBeenCalledWith("cus_1")
+    expect(result.welcome_pending).toBe(false)
+  })
+
   it("welcome pending is reported", async () => {
     const s = setup("photo", [dressA])
     s.loyalty.hasWelcomeBonus.mockResolvedValue(false)
@@ -391,6 +440,22 @@ describe("buildPublicRequest", () => {
     expect(result.items).toEqual([{ type: "other" }])
   })
 
+  it("a skipped link reads as expired, with no items", () => {
+    const result = buildPublicRequest(
+      makeOrder([dressA]),
+      makeRequest("photo", { skipped_at: new Date(NOW.getTime() - DAY) }),
+      NOW,
+    )
+    expect(result).toMatchObject({ status: "expired", items: [] })
+    // a used link that staff later skipped still reads as used (thank-you page)
+    const usedThenSkipped = buildPublicRequest(
+      makeOrder([dressA]),
+      makeRequest("photo", { used_at: NOW, skipped_at: NOW }),
+      NOW,
+    )
+    expect(usedThenSkipped.status).toBe("used")
+  })
+
   it("used and expired links carry no items", () => {
     const used = buildPublicRequest(makeOrder([dressA]), makeRequest("photo", { used_at: NOW }), NOW)
     expect(used).toMatchObject({ status: "used", items: [] })
@@ -435,6 +500,8 @@ describe("preparePhotoUpload", () => {
     const out = await preparePhotoUpload(s.deps, body(), NOW)
     expect(out.key).toMatch(/^reviews\/order_1\/[0-9a-f]{32}\.jpg$/)
     expect(out.contentType).toBe("image/jpeg")
+    // pending photos may be deleted on reject: never edge-cached
+    expect(out.cacheControl).toBe("no-store")
     expect(out.body.equals(JPEG)).toBe(true)
     const png = await preparePhotoUpload(
       s.deps,
@@ -472,6 +539,11 @@ describe("preparePhotoUpload", () => {
     expect(err).toBeInstanceOf(MedusaError)
     expect(err.type).toBe(type)
     expect(String(err.message)).not.toContain("Silk Teddy")
+  })
+
+  it("rejects a skipped link as expired", async () => {
+    const s = setup("photo", [dressA], { skipped_at: NOW })
+    await expect(preparePhotoUpload(s.deps, body(), NOW)).rejects.toThrow("This link has expired")
   })
 
   it("rejects a used or expired link", async () => {
@@ -545,11 +617,18 @@ describe("sendReviewError", () => {
 })
 
 describe("ReviewModuleService runtime method names", () => {
-  it("has the photo CRUD names review-submit calls (not the typed 'Photoes')", () => {
+  it("has the photo CRUD names reviewPhotoCrud exposes (not the typed 'Photoes')", () => {
     // eslint-disable-next-line @typescript-eslint/no-var-requires
     const Service = require("../../modules/review/service").default
     const proto = Service.prototype
-    for (const name of ["createReviews", "deleteReviews", "createReviewPhotos", "deleteReviewPhotos", "listReviewPhotos"]) {
+    for (const name of [
+      "createReviews",
+      "deleteReviews",
+      "createReviewPhotos",
+      "listReviewPhotos",
+      "updateReviewPhotos",
+      "deleteReviewPhotos",
+    ]) {
       expect(typeof proto[name]).toBe("function")
     }
     expect(proto.createReviewPhotoes).toBeUndefined()

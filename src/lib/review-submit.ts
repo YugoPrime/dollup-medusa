@@ -4,6 +4,7 @@ import { MedusaError } from "@medusajs/framework/utils"
 import type LoyaltyModuleService from "../modules/loyalty/service"
 import type { ReviewRequestDTO } from "../modules/review"
 import type ReviewModuleService from "../modules/review/service"
+import { reviewPhotoCrud } from "../modules/review/photo-crud"
 import { hasImageMagic } from "../modules/newsletter/route-deps"
 import {
   MAX_PHOTOS,
@@ -75,6 +76,8 @@ export type SubmitDeps = {
   reviews: ReviewModuleService
   loyalty: LoyaltyModuleService
   loadOrder(orderId: string): Promise<OrderForReview>
+  /** The customer record's created_at (null if not found): welcome_pending only for a new account. */
+  loadCustomerCreatedAt(customerId: string): Promise<Date | null>
 }
 
 export type SubmitResult = {
@@ -87,11 +90,17 @@ export type SubmitResult = {
 }
 
 export const MAX_PHOTO_BYTES = 2 * 1024 * 1024
+export const MAX_WORDS_LENGTH = 2000
+/** The welcome subscriber runs async right after sign-up; older accounts get no "pending" welcome. */
+export const WELCOME_PENDING_WINDOW_MS = 10 * 60 * 1000
+/** Pending photos may be deleted (rejected): no edge cache may keep serving them. */
+export const REVIEW_PHOTO_CACHE_CONTROL = "no-store"
 
 export const REVIEW_MESSAGES = {
   expired: "This link has expired",
   used: "This review is already in",
   wordsTooShort: `Please write at least ${MIN_WORDS} characters.`,
+  wordsTooLong: `Please keep your review under ${MAX_WORDS_LENGTH} characters.`,
   nothing: "Please add a photo or write a few words.",
   noPhotos: "Photos can't be added to this order.",
   tooManyPhotos: `You can add up to ${MAX_PHOTOS} photos.`,
@@ -110,11 +119,14 @@ const invalid = (m: string) => new MedusaError(MedusaError.Types.INVALID_DATA, m
 const notAllowed = (m: string) => new MedusaError(MedusaError.Types.NOT_ALLOWED, m)
 const notFound = () => new MedusaError(MedusaError.Types.NOT_FOUND, REVIEW_MESSAGES.expired)
 
+/** A request staff skipped is closed: it reads as expired (a used one stays used). */
 function statusOf(req: ReviewRequestDTO, now: Date): "open" | "used" | "expired" {
-  return requestStatus(
+  const status = requestStatus(
     { used_at: req.used_at ?? null, expires_at: new Date(req.expires_at) },
     now,
   )
+  if (status === "open" && req.skipped_at) return "expired"
+  return status
 }
 
 /** The request must be open; used/expired get the customer-facing NOT_ALLOWED. */
@@ -224,13 +236,19 @@ export type PhotoUploadInput = {
 
 /**
  * Checks one photo upload and returns where to store it. The route does the
- * R2 put. Key = reviews/<order_id>/<first 32 hex of sha256>.<ext>.
+ * R2 put (with `cacheControl`: no-store, a rejected photo is deleted and must
+ * 404 at once). Key = reviews/<order_id>/<first 32 hex of sha256>.<ext>.
  */
 export async function preparePhotoUpload(
   deps: Pick<SubmitDeps, "reviews" | "loadOrder">,
   input: PhotoUploadInput,
   now: Date = new Date(),
-): Promise<{ key: string; body: Buffer; contentType: "image/jpeg" | "image/png" }> {
+): Promise<{
+  key: string
+  body: Buffer
+  contentType: "image/jpeg" | "image/png"
+  cacheControl: string
+}> {
   const productId = typeof input.product_id === "string" ? input.product_id : ""
   const base64 = typeof input.base64 === "string" ? input.base64 : ""
   if (!productId) throw invalid(REVIEW_MESSAGES.badForm)
@@ -253,7 +271,12 @@ export async function preparePhotoUpload(
 
   const sha = createHash("sha256").update(body).digest("hex").slice(0, 32)
   const ext = contentType === "image/png" ? "png" : "jpg"
-  return { key: `reviews/${req.order_id}/${sha}.${ext}`, body, contentType }
+  return {
+    key: `reviews/${req.order_id}/${sha}.${ext}`,
+    body,
+    contentType,
+    cacheControl: REVIEW_PHOTO_CACHE_CONTROL,
+  }
 }
 
 /** Shape-checks the submit body (everything but token/customer). */
@@ -296,6 +319,7 @@ export async function submitReview(
 
   const words = input.words?.trim() || null
   if (words !== null && words.length < MIN_WORDS) throw invalid(REVIEW_MESSAGES.wordsTooShort)
+  if (words !== null && words.length > MAX_WORDS_LENGTH) throw invalid(REVIEW_MESSAGES.wordsTooLong)
   if (kind !== "photo" && words === null) throw invalid(REVIEW_MESSAGES.wordsTooShort)
 
   const photos = input.photos ?? []
@@ -324,6 +348,7 @@ export async function submitReview(
   const account = await deps.loyalty.getAccount(input.customerId)
   const hasWelcome = await deps.loyalty.hasWelcomeBonus(input.customerId)
   const settings = await deps.loyalty.getSettings()
+  const createdAt = await deps.loadCustomerCreatedAt(input.customerId)
 
   const claimed = await deps.reviews.claimRequest(req.id)
   if (!claimed) throw notAllowed(REVIEW_MESSAGES.used)
@@ -345,7 +370,8 @@ export async function submitReview(
     reviewId = review.id
 
     if (photoRows.length > 0) {
-      const created = await photoMethods(deps.reviews).createReviewPhotos(
+      // Runtime names, not the typed "ReviewPhotoes" ones (see photo-crud.ts).
+      const created = await reviewPhotoCrud(deps.reviews).createReviewPhotos(
         photoRows.map((r) => ({
           ...r,
           review_id: review.id,
@@ -372,30 +398,21 @@ export async function submitReview(
       ? creditedBalance
       : Number(account.points_balance ?? 0) + pointsNow
   const welcomeBonus = Number(settings.welcome_bonus_points ?? 0)
+  // Only a just-created account still waits for its welcome (the subscriber
+  // runs async after sign-up). An old account without a welcome row never gets one.
+  const newAccount =
+    createdAt !== null &&
+    !Number.isNaN(new Date(createdAt).getTime()) &&
+    now.getTime() - new Date(createdAt).getTime() <= WELCOME_PENDING_WINDOW_MS
 
   return {
     review_id: reviewId!,
     points_now: pointsNow,
     points_pending: pointsPending,
     balance,
-    welcome_pending: !hasWelcome && welcomeBonus > 0,
+    welcome_pending: !hasWelcome && welcomeBonus > 0 && newAccount,
     welcome_bonus: welcomeBonus,
   }
-}
-
-/**
- * ReviewPhoto CRUD by its RUNTIME names. MedusaService builds method names with
- * utils `pluralize` ("ReviewPhoto" → "ReviewPhotos": createReviewPhotos), but
- * its TypeScript types pluralize to "ReviewPhotoes" (createReviewPhotoes),
- * which doesn't exist at runtime. Call these, never the typed names.
- */
-type ReviewPhotoMethods = {
-  createReviewPhotos(rows: Record<string, unknown>[]): Promise<{ id: string }[]>
-  deleteReviewPhotos(ids: string[]): Promise<void>
-}
-
-function photoMethods(reviews: ReviewModuleService): ReviewPhotoMethods {
-  return reviews as unknown as ReviewPhotoMethods
 }
 
 /** Best effort, every step: one failing step never skips the others. */
@@ -406,7 +423,7 @@ async function undo(
   photoIds: string[],
 ): Promise<void> {
   if (photoIds.length > 0) {
-    await photoMethods(reviews).deleteReviewPhotos(photoIds).catch(() => undefined)
+    await reviewPhotoCrud(reviews).deleteReviewPhotos(photoIds).catch(() => undefined)
   }
   if (reviewId) {
     await reviews.deleteReviews(reviewId).catch(() => undefined)

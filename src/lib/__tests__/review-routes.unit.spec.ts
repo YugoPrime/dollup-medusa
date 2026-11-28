@@ -112,6 +112,7 @@ describe("store review routes", () => {
     const arg = (mockUpload.mock.calls[0] as any[])[0]
     expect(arg.key).toMatch(/^reviews\/order_1\/[0-9a-f]{32}\.jpg$/)
     expect(arg.contentType).toBe("image/jpeg")
+    expect(arg.cacheControl).toBe("no-store")
     expect(res.json).toHaveBeenCalledWith({ photo_key: arg.key })
   })
 
