@@ -8,6 +8,7 @@ describe("loyalty-welcome-bonus subscriber", () => {
   let account: Record<string, unknown>
   const awardPoints = jest.fn()
   const adjustPoints = jest.fn()
+  const hasWelcomeBonus = jest.fn()
   const raw = jest.fn()
   const logger = { info: jest.fn(), error: jest.fn(), warn: jest.fn() }
   const container = {
@@ -21,6 +22,7 @@ describe("loyalty-welcome-bonus subscriber", () => {
         return {
           getSettings: async () => ({ welcome_bonus_points: 100 }),
           getAccount: async () => account,
+          hasWelcomeBonus,
           awardPoints,
           adjustPoints,
         }
@@ -35,6 +37,7 @@ describe("loyalty-welcome-bonus subscriber", () => {
     customer = { id: "cus_1", has_account: true }
     account = { lifetime_earned: 0, points_balance: 0 }
     adjustPoints.mockResolvedValue({})
+    hasWelcomeBonus.mockResolvedValue(false)
   })
 
   it("gives the welcome bonus, then moves the guest points in", async () => {
@@ -55,11 +58,27 @@ describe("loyalty-welcome-bonus subscriber", () => {
 
   it("on a second run gives no second bonus and moves nothing twice", async () => {
     account = { lifetime_earned: 140, points_balance: 140 }
+    hasWelcomeBonus.mockResolvedValue(true)
     raw.mockResolvedValue({ rows: [] })
     await run()
     expect(awardPoints).not.toHaveBeenCalled()
     expect(raw).toHaveBeenCalled()
     expect(adjustPoints).not.toHaveBeenCalled()
+  })
+
+  it("pays the welcome bonus when review points landed first", async () => {
+    account = { lifetime_earned: 25, points_balance: 25 }
+    hasWelcomeBonus.mockResolvedValue(false)
+    raw.mockResolvedValue({ rows: [] })
+    await run()
+    expect(awardPoints).toHaveBeenCalledWith("cus_1", 100, { reason: "Welcome bonus on signup" })
+  })
+
+  it("never pays the welcome bonus twice", async () => {
+    hasWelcomeBonus.mockResolvedValue(true)
+    raw.mockResolvedValue({ rows: [] })
+    await run()
+    expect(awardPoints).not.toHaveBeenCalled()
   })
 
   it("still gives the welcome bonus when the move fails", async () => {

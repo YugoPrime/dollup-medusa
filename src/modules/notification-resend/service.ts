@@ -38,6 +38,13 @@ import PreorderReservationExpiredEmail, {
   type PreorderReservationExpiredData,
 } from "./templates/preorder-reservation-expired"
 
+import ReviewRequestEmail, {
+  type ReviewRequestEmailData,
+} from "./templates/review-request"
+import ReviewPhotoApprovedEmail, {
+  type ReviewPhotoApprovedEmailData,
+} from "./templates/review-photo-approved"
+
 export enum EmailTemplate {
   ORDER_PLACED = "order-placed",
   ORDER_SHIPPED = "order-shipped",
@@ -48,6 +55,8 @@ export enum EmailTemplate {
   PREORDER_DEPOSIT_INSTRUCTIONS = "preorder-deposit-instructions",
   PREORDER_DEPOSIT_CONFIRMED = "preorder-deposit-confirmed",
   PREORDER_RESERVATION_EXPIRED = "preorder-reservation-expired",
+  REVIEW_REQUEST = "review-request",
+  REVIEW_PHOTO_APPROVED = "review-photo-approved",
 }
 
 // Moved to src/lib/sendable-email.ts so the notification-health job can share
@@ -92,6 +101,13 @@ const renderers: Record<EmailTemplate, TemplateRenderer> = {
       PreorderReservationExpiredEmail,
       data as PreorderReservationExpiredData,
     ),
+  [EmailTemplate.REVIEW_REQUEST]: (data) =>
+    React.createElement(ReviewRequestEmail, data as ReviewRequestEmailData),
+  [EmailTemplate.REVIEW_PHOTO_APPROVED]: (data) =>
+    React.createElement(
+      ReviewPhotoApprovedEmail,
+      data as ReviewPhotoApprovedEmailData,
+    ),
 }
 
 const defaultSubjects: Record<EmailTemplate, (data: unknown) => string> = {
@@ -135,6 +151,9 @@ const defaultSubjects: Record<EmailTemplate, (data: unknown) => string> = {
     const id = (data as PreorderReservationExpiredData).displayId
     return `Your pre-order #${id} reservation expired`
   },
+  [EmailTemplate.REVIEW_REQUEST]: (data) =>
+    `How do you like your order #${(data as ReviewRequestEmailData).displayId}?`,
+  [EmailTemplate.REVIEW_PHOTO_APPROVED]: () => "Your photo points are in",
 }
 
 export type ResendNotificationOptions = {

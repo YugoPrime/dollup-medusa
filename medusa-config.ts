@@ -178,6 +178,9 @@ module.exports = defineConfig({
       resolve: "./src/modules/loyalty",
     },
     {
+      resolve: "./src/modules/review",
+    },
+    {
       resolve: "./src/modules/stories",
     },
     {

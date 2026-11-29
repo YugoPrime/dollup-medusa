@@ -2,6 +2,8 @@ import { defineMiddlewares } from "@medusajs/framework/http"
 import type { MedusaNextFunction, MedusaRequest, MedusaResponse } from "@medusajs/framework/http"
 import { raw } from "express"
 
+import { REVIEW_RATE_LIMITS, reviewRateLimit } from "../lib/review-rate-limit"
+
 // Bookmarklet runs in the user's tab on any shein.com host. Browser sends a
 // CORS preflight OPTIONS before the POST. /hooks/* gets no auto-CORS from
 // Medusa, so we add the headers manually here.
@@ -104,6 +106,24 @@ export default defineMiddlewares({
       matcher: "/admin/newsletter/subscribers/import",
       methods: ["POST"],
       bodyParser: { sizeLimit: "2mb" },
+    },
+    {
+      // Review submit: rate-limited per IP (src/lib/review-rate-limit.ts).
+      // Sign-in is checked in the route (the /store/* router runs customer
+      // auth with allowUnauthenticated, as for /store/loyalty/me).
+      // Method-specific matchers are exact paths: this one doesn't cover /photo.
+      // The GET is NOT limited: the storefront server-renders it from one IP,
+      // and a 256-bit token can't be guessed.
+      matcher: "/store/reviews/:token",
+      methods: ["POST"],
+      middlewares: [reviewRateLimit(REVIEW_RATE_LIMITS.submit)],
+    },
+    {
+      // Review photo: base64 JPEG/PNG (<= 2 MB decoded) in a JSON body.
+      matcher: "/store/reviews/:token/photo",
+      methods: ["POST"],
+      bodyParser: { sizeLimit: "3mb" },
+      middlewares: [reviewRateLimit(REVIEW_RATE_LIMITS.photo)],
     },
     {
       // Bookmarklet route lives under /hooks/* because /admin/* and /store/*

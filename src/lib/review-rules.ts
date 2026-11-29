@@ -1,0 +1,153 @@
+import { randomBytes } from "crypto"
+import { addDaysToMauritiusDate, mauritiusToday } from "./mauritius-date"
+
+export type ReviewKind = "photo" | "words" | "private"
+
+export const REVIEW_POINTS = { wordsPhotoOrder: 25, wordsOtherOrder: 50, photo: 25 }
+export const MAX_PHOTOS = 5
+export const MIN_WORDS = 15
+export const LINK_DAYS = 30
+export const REMIND_AFTER_DAYS = 4
+export const ASK_WINDOW_DAYS = 30
+
+export type ProductLike = {
+  categories?:
+    | {
+        handle?: string | null
+        parent_category?: { handle?: string | null } | null
+      }[]
+    | null
+  metadata?: Record<string, unknown> | null
+}
+
+const PRIVATE_HANDLES = new Set(["intimates", "toys"])
+const WORDS_HANDLES = new Set(["lingerie", "pajamas", "essentials"])
+const RANK: Record<ReviewKind, number> = { photo: 0, words: 1, private: 2 }
+
+/** null = order line with no product. */
+export function productKind(p: ProductLike | null): ReviewKind | null {
+  if (!p) return null
+  if (p.metadata?.unlisted === true) return "private"
+  const handles = (p.categories ?? []).flatMap((c) => [
+    c.handle,
+    c.parent_category?.handle,
+  ])
+  if (handles.some((h) => h && PRIVATE_HANDLES.has(h))) return "private"
+  if (handles.some((h) => h && WORDS_HANDLES.has(h))) return "words"
+  return "photo"
+}
+
+/**
+ * dollup-admin's auto-appended DM order lines, titled exactly as it writes them
+ * (dollup-admin src/lib/admin-order-lines.ts: DELIVERY_LINE_RE, DISCOUNT_TITLE,
+ * ADJUSTMENT_TITLE; legacy delivery lines were `Delivery — ${deliveryMethod}...`).
+ */
+const ADMIN_DELIVERY_LINE_RE = /^Delivery\s—/
+const ADMIN_AUTO_TITLES = new Set(["Discount", "Adjustment"])
+
+/**
+ * A DM order's money line (delivery, discount, total adjustment), not an item:
+ * never shown on the review page nor in the staff list. Only a line with no
+ * product can be one.
+ */
+export function isAdminAutoLine(item: { title?: string | null; product_id?: string | null }): boolean {
+  if (item.product_id) return false
+  const title = item.title ?? ""
+  return ADMIN_DELIVERY_LINE_RE.test(title) || ADMIN_AUTO_TITLES.has(title)
+}
+
+/** Most private line wins; an order with no products is "words". */
+export function orderKind(products: (ProductLike | null)[]): ReviewKind {
+  let best: ReviewKind | null = null
+  for (const p of products) {
+    const k = productKind(p)
+    if (k && (best === null || RANK[k] > RANK[best])) best = k
+  }
+  return best ?? "words"
+}
+
+export function wordsPoints(kind: ReviewKind): number {
+  return kind === "photo"
+    ? REVIEW_POINTS.wordsPhotoOrder
+    : REVIEW_POINTS.wordsOtherOrder
+}
+
+export type DueOrderLike = {
+  status: string
+  created_at: Date | string
+  metadata: Record<string, unknown> | null
+}
+
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/
+const LOCAL_METHODS = new Set(["Home Delivery", "My Delivery", "Pick Up"])
+const POSTAGE_METHODS = new Set([
+  "Postage",
+  "Express Postage",
+  "Rodrigues Postage",
+])
+
+export function reviewDueDate(o: DueOrderLike): string | null {
+  const meta = o.metadata ?? {}
+  if (meta.point_of_sale === "DailyRelief") return null
+  const method = typeof meta.delivery_method === "string" ? meta.delivery_method : ""
+  const days = LOCAL_METHODS.has(method)
+    ? 2
+    : POSTAGE_METHODS.has(method)
+      ? 5
+      : null
+  if (days === null) return null
+  const raw = typeof meta.delivery_date === "string" ? meta.delivery_date.trim() : ""
+  let base = DATE_RE.test(raw) ? raw : ""
+  if (!base) {
+    const created = new Date(o.created_at)
+    if (Number.isNaN(created.getTime())) return null
+    base = mauritiusToday(created)
+  }
+  return addDaysToMauritiusDate(base, days)
+}
+
+export function isAskable(o: DueOrderLike, today: string): boolean {
+  if (o.status === "canceled") return false
+  if (o.metadata?.exchanged_from) return false
+  const due = reviewDueDate(o)
+  if (!due) return false
+  return due <= today && due >= addDaysToMauritiusDate(today, -ASK_WINDOW_DAYS)
+}
+
+export function displayName(
+  first: string | null,
+  last: string | null,
+  kind: ReviewKind
+): string {
+  const f = first?.trim()
+  if (kind === "private" || !f) return "Verified buyer"
+  const l = last?.trim()
+  return l ? `${f} ${l[0].toUpperCase()}.` : f
+}
+
+export function newReviewToken(): string {
+  return randomBytes(32).toString("base64url")
+}
+
+/** STOREFRONT_URL without trailing slashes (so `${base}/x` never has a `//`). */
+export function storefrontBase(): string {
+  return (process.env.STOREFRONT_URL ?? "https://dollupboutique.com").trim().replace(/\/+$/, "")
+}
+
+export function reviewLink(token: string): string {
+  return `${storefrontBase()}/review/${token}`
+}
+
+export function requestStatus(
+  r: { used_at: Date | null; expires_at: Date },
+  now: Date
+): "open" | "used" | "expired" {
+  if (r.used_at) return "used"
+  if (r.expires_at.getTime() <= now.getTime()) return "expired"
+  return "open"
+}
+
+export function isNonWebsiteOrder(meta: Record<string, unknown> | null): boolean {
+  const s = meta?.source
+  return s === "dm_admin" || s === "hermes"
+}

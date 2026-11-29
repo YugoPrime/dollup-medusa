@@ -24,6 +24,7 @@ describe("loyalty-award subscriber", () => {
 
   beforeEach(() => {
     awardPoints.mockReset()
+    logger.info.mockReset()
   })
 
   it("doubles a website order on 7 Dec", async () => {
@@ -35,13 +36,27 @@ describe("loyalty-award subscriber", () => {
     })
   })
 
-  it("single for a DM order on 7 Dec", async () => {
+  it("single for an order with no cart_type and no source on 7 Dec", async () => {
     order = { ...base, created_at: new Date("2026-12-07T06:00:00Z"), metadata: { dm_status: "confirmed" } }
     await loyaltyAwardSubscriber({ event: { data: { id: "order_1" } }, container } as any)
     expect(awardPoints).toHaveBeenCalledWith("cus_1", 39, {
       orderId: "order_1",
       reason: "Order #101 completed",
     })
+  })
+
+  it("no points for a DM order (source dm_admin)", async () => {
+    order = { ...base, created_at: new Date("2026-12-08T06:00:00Z"), metadata: { source: "dm_admin", dm_status: "ready" } }
+    await loyaltyAwardSubscriber({ event: { data: { id: "order_1" } }, container } as any)
+    expect(awardPoints).not.toHaveBeenCalled()
+    expect(logger.info).toHaveBeenCalledWith(expect.stringContaining("not a website order"))
+  })
+
+  it("no points for a Hermes order", async () => {
+    order = { ...base, created_at: new Date("2026-12-08T06:00:00Z"), metadata: { source: "hermes" } }
+    await loyaltyAwardSubscriber({ event: { data: { id: "order_1" } }, container } as any)
+    expect(awardPoints).not.toHaveBeenCalled()
+    expect(logger.info).toHaveBeenCalledWith(expect.stringContaining("not a website order"))
   })
 
   it("single for a website order on 8 Dec", async () => {

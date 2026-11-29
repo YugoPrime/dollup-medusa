@@ -199,6 +199,17 @@ class LoyaltyModuleService extends MedusaService({
     })
   }
 
+  /** True when the account already has its signup welcome-bonus ledger row. */
+  async hasWelcomeBonus(customerId: string): Promise<boolean> {
+    const account = await this.ensureAccount(customerId)
+    const rows = await this.listLoyaltyTransactions({
+      account_id: account.id,
+      type: "earn",
+      reason: "Welcome bonus on signup",
+    })
+    return rows.length > 0
+  }
+
   async getAccount(customerId: string) {
     return this.ensureAccount(customerId)
   }
