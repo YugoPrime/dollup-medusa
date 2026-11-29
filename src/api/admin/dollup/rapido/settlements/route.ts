@@ -8,6 +8,7 @@ import { applySettlement } from "../../../../../modules/rapido/apply-settlement"
 import { loadOrderSnapshots } from "../../../../../modules/rapido/find-orders"
 import {
   groupSettlements,
+  hasPendingWrites,
   planSettlement,
   validateStatement,
 } from "../../../../../modules/rapido/settlement-plan"
@@ -47,9 +48,10 @@ export const POST = async (
 
     let applied = 0
     let errors: string[] = []
-    // Per line: a part-failed apply, a payment that failed, or an RPD linked
-    // after the first upload is applied on re-upload; applied lines are skipped.
-    if (body.apply && plan.lines.some((l) => l.orderId && !l.applied)) {
+    // Per line: a part-failed apply, a payment that failed, an RPD linked
+    // after the first upload, or a prepaid order recorded only since prepaid
+    // records exist is applied on re-upload; applied lines are skipped.
+    if (body.apply && hasPendingWrites(plan)) {
       ;({ applied, errors } = await applySettlement(req.scope, statement, plan))
     }
     res.json({ plan, applied, errors })
