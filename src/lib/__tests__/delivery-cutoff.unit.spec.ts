@@ -1,6 +1,7 @@
 import {
   CUTOFF_CHOICES,
   DEFAULT_CUTOFF_HOUR,
+  asksCutoffToday,
   buildCallbackData,
   buildCutoffConfirmation,
   buildCutoffPrompt,
@@ -18,6 +19,9 @@ import {
 // 2026-08-14 is a Friday. 08:00 UTC = 12:00 Mauritius.
 const FRIDAY = new Date("2026-08-14T05:00:00.000Z")
 const WEDNESDAY = new Date("2026-08-12T05:00:00.000Z")
+const SATURDAY = new Date("2026-08-15T05:00:00.000Z")
+const SUNDAY = new Date("2026-08-16T05:00:00.000Z")
+const MONDAY = new Date("2026-08-17T05:00:00.000Z")
 
 describe("normalizeCutoffHour", () => {
   it("keeps every offerable choice", () => {
@@ -77,11 +81,12 @@ describe("buildEtaCopy", () => {
     )
   })
 
-  it("states the Friday-to-Monday rule in the French copy", () => {
+  it("states the weekend rules in the French copy", () => {
     const fr = buildEtaCopyFr(12)
     expect(fr).toContain("avant midi")
-    expect(fr).toContain("vendredi")
-    expect(fr).toContain("lundi")
+    expect(fr).toContain("vendredi, la livraison se fait le lundi")
+    expect(fr).toContain("samedi")
+    expect(fr).toContain("mardi")
     expect(fr).toContain("dimanche")
   })
 })
@@ -154,9 +159,29 @@ describe("buildCutoffPrompt", () => {
     expect(text).toContain("unless you push it")
   })
 
-  it("warns about the weekend only on Friday", () => {
-    expect(buildCutoffPrompt(FRIDAY).text).toContain("Monday")
+  it("warns about the weekend only on Friday and Saturday", () => {
+    expect(buildCutoffPrompt(FRIDAY).text).toContain("It's Friday")
+    expect(buildCutoffPrompt(FRIDAY).text).toContain("<b>Monday</b>")
+    expect(buildCutoffPrompt(SATURDAY).text).toContain("It's Saturday")
+    expect(buildCutoffPrompt(SATURDAY).text).toContain("<b>Tuesday</b>")
     expect(buildCutoffPrompt(WEDNESDAY).text).not.toContain("Monday")
+    expect(buildCutoffPrompt(WEDNESDAY).text).not.toContain("Tuesday")
+  })
+})
+
+describe("asksCutoffToday", () => {
+  // No Sunday pickup: Saturday's cutoff closes the weekend.
+  it("skips Sunday and asks every other day", () => {
+    expect(asksCutoffToday(SUNDAY)).toBe(false)
+    expect(asksCutoffToday(SATURDAY)).toBe(true)
+    expect(asksCutoffToday(FRIDAY)).toBe(true)
+    expect(asksCutoffToday(WEDNESDAY)).toBe(true)
+    expect(asksCutoffToday(MONDAY)).toBe(true)
+  })
+
+  it("decides by the Mauritius day at the job's 08:00 UTC run", () => {
+    expect(asksCutoffToday(new Date("2026-11-29T08:00:00.000Z"))).toBe(false)
+    expect(asksCutoffToday(new Date("2026-11-30T08:00:00.000Z"))).toBe(true)
   })
 })
 
@@ -170,7 +195,16 @@ describe("buildCutoffConfirmation", () => {
   })
 
   it("spells out the Monday consequence on a Friday", () => {
-    expect(buildCutoffConfirmation(13, FRIDAY)).toContain("Monday")
+    expect(buildCutoffConfirmation(13, FRIDAY)).toBe(
+      "Cutoff pushed to 1pm. Anything later is delivered Monday.",
+    )
     expect(buildCutoffConfirmation(12, FRIDAY)).toContain("Monday")
+  })
+
+  it("spells out the Tuesday consequence on a Saturday", () => {
+    expect(buildCutoffConfirmation(12, SATURDAY)).toBe(
+      "Closed at noon. Anything later is delivered Tuesday.",
+    )
+    expect(buildCutoffConfirmation(14, SATURDAY)).toContain("Tuesday")
   })
 })

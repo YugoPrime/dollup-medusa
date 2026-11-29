@@ -68,12 +68,13 @@ export function buildEtaCopy(hour: number): string {
   return `Order before ${formatCutoffEn(hour)} for next-day delivery across Mauritius.`
 }
 
-/** Same sentence for the concierge, including the Friday rule. */
+/** Same sentence for the concierge, including the weekend rules. */
 export function buildEtaCopyFr(hour: number): string {
   const label = formatCutoffFr(hour)
   return (
     `Les articles en stock partent le lendemain si la commande est passée avant ${label}. ` +
-    `Passé ${label} le vendredi, la livraison se fait le lundi — nous ne livrons pas le dimanche.`
+    `Passé ${label} le vendredi, la livraison se fait le lundi ; passé ${label} le samedi, ` +
+    `ou le dimanche, elle se fait le mardi — nous ne livrons pas le dimanche.`
   )
 }
 
@@ -105,6 +106,38 @@ export function muWeekday(now: Date = new Date()): number {
   return new Date(now.getTime() + MU_OFFSET_MS).getUTCDay()
 }
 
+/**
+ * The courier does not come on Sunday, so there is no Sunday cutoff to decide:
+ * Saturday's is the last one until Monday, and every Sunday order goes out
+ * Monday for Tuesday delivery whatever time it lands.
+ */
+export function asksCutoffToday(now: Date = new Date()): boolean {
+  return muWeekday(now) !== 0
+}
+
+/**
+ * When an order that misses today's cutoff is delivered, if that is not simply
+ * the day after tomorrow. Friday's late orders ride Saturday's pickup, which
+ * cannot be delivered Sunday, so Monday. Saturday's wait for Monday's pickup,
+ * so Tuesday.
+ */
+function lateOrderDeliveryDay(now: Date): "Monday" | "Tuesday" | null {
+  const weekday = muWeekday(now)
+  if (weekday === 5) return "Monday"
+  if (weekday === 6) return "Tuesday"
+  return null
+}
+
+const WEEKDAY_NAMES = [
+  "Sunday",
+  "Monday",
+  "Tuesday",
+  "Wednesday",
+  "Thursday",
+  "Friday",
+  "Saturday",
+] as const
+
 export type CutoffPrompt = {
   text: string
   buttons: Array<{ text: string; callback_data: string }>
@@ -126,15 +159,17 @@ function buttonLabel(hour: CutoffHour): string {
  * orders qualify too. Nothing a customer was already promised is withdrawn.
  */
 export function buildCutoffPrompt(now: Date = new Date()): CutoffPrompt {
-  const friday = muWeekday(now) === 5
+  const lateDay = lateOrderDeliveryDay(now)
   const lines = [
     "🚚 <b>It's noon — cutoff time</b>",
     "",
     "Closing at <b>noon</b> unless you push it. Tap a later time if the driver is still coming.",
   ]
-  if (friday) {
+  if (lateDay) {
     lines.push("")
-    lines.push("It's Friday — anything after the cutoff is delivered <b>Monday</b>.")
+    lines.push(
+      `It's ${WEEKDAY_NAMES[muWeekday(now)]} — anything after the cutoff is delivered <b>${lateDay}</b>.`,
+    )
   }
   return {
     text: lines.join("\n"),
@@ -147,11 +182,11 @@ export function buildCutoffPrompt(now: Date = new Date()): CutoffPrompt {
 
 /** Shown on the button tap, and appended to the message so the day has a record. */
 export function buildCutoffConfirmation(hour: CutoffHour, now: Date = new Date()): string {
-  const friday = muWeekday(now) === 5
+  const lateDay = lateOrderDeliveryDay(now)
   const label = formatCutoffEn(hour)
   const head =
     hour === DEFAULT_CUTOFF_HOUR
       ? `Closed at ${label}.`
       : `Cutoff pushed to ${label}.`
-  return friday ? `${head} Anything later goes out Monday.` : head
+  return lateDay ? `${head} Anything later is delivered ${lateDay}.` : head
 }
