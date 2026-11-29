@@ -67,6 +67,21 @@ describe("buildSnapshot", () => {
     expect(bare.category_ids).toEqual([])
   })
 
+  it("gives each colour its own price: lowest, highest and the lowest one's pre-sale price", () => {
+    const snap = buildSnapshot({
+      ...baseProduct,
+      variants: [
+        { ...baseProduct.variants[0], prices: [{ amount: 77000, currency_code: "mur" }], compare_at_amount: 110000 },
+        { ...baseProduct.variants[1], inventory_quantity: 4, prices: [{ amount: 99000, currency_code: "mur" }] },
+        baseProduct.variants[2],
+      ],
+    })
+    const pink = snap.variants_in_stock.find((v) => v.color === "Pink")!
+    expect([pink.price_mur, pink.price_max_mur, pink.compare_at_price_mur]).toEqual([770, 990, 1100])
+    const blue = snap.variants_in_stock.find((v) => v.color === "Blue")!
+    expect([blue.price_mur, blue.price_max_mur, blue.compare_at_price_mur]).toEqual([1290, 1290, null])
+  })
+
   it("excludes products entirely if no variant is in stock", () => {
     const allOut: ProductLike = {
       ...baseProduct,
@@ -168,5 +183,35 @@ describe("buildSnapshot", () => {
     }
     const snap = buildSnapshot(product)
     expect(snap.price_mur).toBe(1290)
+  })
+
+  it("keeps a size-only product (no Color option) as ONE colour with all its in-stock sizes", () => {
+    // Regression (Rahvi, 25 Nov, IS2503 Strapless Bikini Set: options = Size only).
+    // Each size used to become its own "colour", so stories picked a
+    // multi-colour template and showed S on one picture and M on the next.
+    const size = (s: string, qty: number) => ({
+      id: `var_${s}`,
+      sku: `IS2503-${s}`,
+      title: s,
+      inventory_quantity: qty,
+      prices: [{ amount: 75000, currency_code: "mur" }],
+      options: { size: s },
+      images: [{ url: "https://r2/is2503-1.jpg" }, { url: "https://r2/is2503-2.jpg" }],
+    })
+    const product: ProductLike = {
+      id: "prod_is2503",
+      title: "Strapless Bikini Set",
+      handle: "is2503",
+      variants: [size("S", 2), size("M", 1), size("L", 3), size("XL", 0)],
+    }
+    const snap = buildSnapshot(product)
+    expect(snap.variant_in_stock_count).toBe(1)
+    expect(snap.variants_in_stock).toHaveLength(1)
+    expect(snap.variants_in_stock[0].color).toBeNull()
+    expect(snap.variants_in_stock[0].sizes).toEqual(["S", "M", "L"])
+    expect(snap.variants_in_stock[0].image_urls).toEqual([
+      "https://r2/is2503-1.jpg",
+      "https://r2/is2503-2.jpg",
+    ])
   })
 })

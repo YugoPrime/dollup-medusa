@@ -6,6 +6,7 @@ import { ContainerRegistrationKeys, Modules } from "@medusajs/framework/utils"
 
 import { LOYALTY_MODULE } from "../modules/loyalty"
 import { loyaltyMultiplier } from "../lib/loyalty-multiplier"
+import { isNonWebsiteOrder } from "../lib/review-rules"
 import type LoyaltyModuleService from "../modules/loyalty/service"
 
 /**
@@ -21,6 +22,7 @@ import type LoyaltyModuleService from "../modules/loyalty/service"
  *   - Skipped when order.metadata.loyalty_skip === true (admin escape hatch
  *     for manual / test orders).
  *   - Skipped if the order has no customer_id (guest checkout).
+ *   - Skipped for DM (dm_admin) and Hermes orders: only website orders earn.
  *   - Idempotent: awardPoints() checks for an existing earn-row tied to
  *     order_id and no-ops the second call.
  */
@@ -50,6 +52,15 @@ export default async function loyaltyAwardSubscriber({
 
     if (!order.customer_id) {
       // Guest order — nothing to credit.
+      return
+    }
+
+    if (isNonWebsiteOrder((order.metadata as Record<string, unknown> | null) ?? null)) {
+      logger.info(
+        `[loyalty] no points for order ${order.id}: not a website order (${String(
+          (order.metadata as Record<string, unknown>).source,
+        )})`,
+      )
       return
     }
 

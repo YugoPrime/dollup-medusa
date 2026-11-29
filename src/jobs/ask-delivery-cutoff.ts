@@ -1,6 +1,6 @@
 /**
  * Asks whether today's delivery cutoff closes at noon or gets pushed later.
- * Runs 12:00 Mauritius (UTC+4) = 08:00 UTC, every day.
+ * Runs 12:00 Mauritius (UTC+4) = 08:00 UTC, every day; asks Monday–Saturday.
  *
  * Noon is the right moment because that is when the default cutoff falls. Every
  * offerable hour is noon or later, so during the morning a value left over from
@@ -19,6 +19,7 @@ import { STORE_CONFIG_MODULE } from "../modules/store-config"
 import type StoreConfigModuleService from "../modules/store-config/service"
 import {
   DEFAULT_CUTOFF_HOUR,
+  asksCutoffToday,
   buildCutoffPrompt,
   buildEtaCopy,
 } from "../lib/delivery-cutoff"
@@ -41,6 +42,14 @@ export default async function askDeliveryCutoff(
     // If the reset fails, yesterday's value is still in force — say so rather
     // than sending a prompt that implies today starts from the default.
     logger.error(`[cutoff] daily reset FAILED: ${(err as Error).message}`)
+    return
+  }
+
+  // No courier on Sunday, so Saturday's cutoff already closed the weekend and
+  // there is nothing to push. The reset above still runs so a Saturday push
+  // doesn't linger in the site copy.
+  if (!asksCutoffToday(new Date())) {
+    logger.info("[cutoff] Sunday — no pickup, prompt skipped")
     return
   }
 

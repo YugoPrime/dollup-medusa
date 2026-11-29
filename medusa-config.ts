@@ -178,6 +178,9 @@ module.exports = defineConfig({
       resolve: "./src/modules/loyalty",
     },
     {
+      resolve: "./src/modules/review",
+    },
+    {
       resolve: "./src/modules/stories",
     },
     {
@@ -208,7 +211,16 @@ module.exports = defineConfig({
       resolve: "./src/modules/leads",
     },
     {
+      resolve: "./src/modules/newsletter",
+    },
+    {
       resolve: "./src/modules/size-requests",
+    },
+    {
+      resolve: "./src/modules/stock-snapshots",
+    },
+    {
+      resolve: "./src/modules/wishlist-signals",
     },
     // Notification module — local 'feed' for admin UI + Resend for email.
     {

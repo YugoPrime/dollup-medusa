@@ -1136,6 +1136,14 @@ class SourcingModuleService extends MedusaService({
     const stockLocationId =
       process.env.MEDUSA_DEFAULT_STOCK_LOCATION_ID ??
       "sloc_01KN48PYHQ0DTXXN2N0JWZSAYV"
+    // Every product needs a shipping profile. Without one, Medusa's
+    // validateShippingStep rejects any cart holding it at "Place order"
+    // ("The cart items require shipping profiles that are not satisfied by
+    // the current shipping methods"). The 24 Nov 2026 push blocked checkout
+    // for all 126 collection30 products this way.
+    const shippingProfileId =
+      process.env.MEDUSA_DEFAULT_SHIPPING_PROFILE_ID ??
+      "sp_01KN07JARKWGN9ZRHK9ABB5EGM"
     const r2PublicUrl = process.env.R2_PUBLIC_URL ?? ""
 
     for (const item of items) {
@@ -1261,6 +1269,7 @@ class SourcingModuleService extends MedusaService({
           options: productOptions,
           variants: productVariants,
           sales_channels: [{ id: salesChannelId }],
+          shipping_profile_id: shippingProfileId,
           ...(item.category_id
             ? { categories: [{ id: item.category_id }] }
             : {}),
@@ -1382,8 +1391,17 @@ class SourcingModuleService extends MedusaService({
    * Flip a pushed draft item's Medusa product from `draft` to `published`.
    * Idempotent: re-running on an already-published product is a no-op.
    * Throws if the item has no published_product_id (i.e. not pushed yet).
+   *
+   * `container` MUST be the request-scope container (`req.scope`), exactly
+   * like pushDraftToMedusa: updateProductsWorkflow resolves `remoteQuery`,
+   * which the module's own `this.__container__` cannot resolve. Using it
+   * made every Go Live fail in prod with "Could not resolve 'remoteQuery'"
+   * (found 25 Nov 2026 when collection 30 went live).
    */
-  async goLive(itemId: string): Promise<{ product_id: string }> {
+  async goLive(
+    itemId: string,
+    container: RequestContainer,
+  ): Promise<{ product_id: string }> {
     const svc = this as unknown as {
       retrieveDraftItem: (id: string) => Promise<{
         id: string
@@ -1400,8 +1418,6 @@ class SourcingModuleService extends MedusaService({
         "item has not been pushed yet",
       )
     }
-    const container = (this as unknown as { __container__: unknown })
-      .__container__ as { resolve: (key: string) => unknown }
     await updateProductsWorkflow(container as never).run({
       input: {
         products: [
