@@ -63,8 +63,10 @@ export function paymentRuleApplies(ruleDate: string | null): boolean {
   return Number.isFinite(ms) && ms >= RULE_START_MS
 }
 
+/** How a statement set this order's method; a prepaid record set nothing. */
 function settlementVia(meta: Record<string, unknown>): string | null {
   const s = meta.rapido_settlement
+  if (s && typeof s === "object" && (s as { prepaid?: unknown }).prepaid === true) return null
   if (s && typeof s === "object" && "via" in s) {
     const via = (s as { via?: unknown }).via
     return typeof via === "string" ? via : null

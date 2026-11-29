@@ -113,6 +113,22 @@ describe("planRapidoSync", () => {
     expect(plan.payCod).toBeNull()
   })
 
+  it("a prepaid record from a cash statement didn't set Cash: Cash still → bank", () => {
+    const plan = planRapidoSync(
+      order({
+        metadata: {
+          rapido_order_number: "RPD-2026-010472",
+          sale_type: "paid",
+          payment_method: "Cash",
+          rapido_settlement: { no: "STM-1", via: "cash", cod: 0, prepaid: true },
+        },
+      }),
+      rapido(),
+      NOW,
+    )
+    expect(plan.metadata.payment_method).toBe(BANK_METHOD)
+  })
+
   it.each(["Card", "Other", "MCB Juice", "Bank Transfer", BANK_METHOD])(
     "never changes payment method %s",
     (method) => {
