@@ -1,7 +1,9 @@
 import type { OrderSnapshot } from "../sync-plan"
 import {
   groupSettlements,
+  hasPendingWrites,
   planSettlement,
+  prepaidPatch,
   settlementPatch,
   validateStatement,
   type RapidoStatement,
@@ -217,6 +219,117 @@ describe("planSettlement", () => {
   })
 })
 
+describe("planSettlement: prepaid orders", () => {
+  const prepaidOrder = (meta: Record<string, unknown> = {}, over: Partial<OrderSnapshot> = {}) =>
+    order(
+      { rapido_order_number: "RPD-2026-010473", payment_method: "Juice / Bank Transfer", ...meta },
+      { id: "order_p", displayId: 1195, ...over },
+    )
+  const applied = () =>
+    order({ sale_type: "paid", rapido_settlement: { no: "STM-CFD5292D", via: "bank" } })
+
+  it("a prepaid order from the note is planned as a fee-only line to record", () => {
+    const plan = planSettlement(statement(), [order({ sale_type: "paid" }), prepaidOrder()])
+    expect(plan.prepaidLines).toEqual([
+      { orderNumber: "RPD-2026-010473", orderId: "order_p", displayId: 1195, note: null, applied: false },
+    ])
+  })
+
+  it("a prepaid order already carrying this statement: applied", () => {
+    const plan = planSettlement(statement(), [
+      applied(),
+      prepaidOrder({ rapido_settlement: { no: "STM-CFD5292D", prepaid: true } }),
+    ])
+    expect(plan.prepaidLines[0]).toMatchObject({ applied: true, note: null })
+    expect(plan.alreadyApplied).toBe(true)
+  })
+
+  it("a prepaid order carrying another statement: kept, nothing to write, with a note", () => {
+    const plan = planSettlement(statement(), [
+      applied(),
+      prepaidOrder({ rapido_settlement: { no: "STM-OTHER", cod: 900 } }),
+    ])
+    expect(plan.prepaidLines[0]).toMatchObject({
+      orderId: "order_p",
+      applied: true,
+      note: "already in STM-OTHER: kept",
+    })
+  })
+
+  it("the cash order applied but the prepaid one not yet: not 'already applied' (the 20 Nov re-upload)", () => {
+    const plan = planSettlement(statement(), [applied(), prepaidOrder()])
+    expect(plan.alreadyApplied).toBe(false)
+    expect(hasPendingWrites(plan)).toBe(true)
+  })
+
+  it("a prepaid number no order carries: not found, with a note, and not in notFound", () => {
+    const plan = planSettlement(statement(), [order({ sale_type: "paid" })])
+    expect(plan.prepaidLines).toEqual([
+      {
+        orderNumber: "RPD-2026-010473",
+        orderId: null,
+        displayId: null,
+        note: "not linked to a Doll Up order",
+        applied: false,
+      },
+    ])
+    expect(plan.notFound).toEqual([])
+  })
+
+  it("a prepaid number on two orders: not matched, with a note", () => {
+    const plan = planSettlement(statement(), [
+      prepaidOrder(),
+      prepaidOrder({}, { id: "order_q", displayId: 1196 }),
+    ])
+    expect(plan.prepaidLines[0].orderId).toBeNull()
+    expect(plan.prepaidLines[0].note).toBe("carried by 2 orders (#1195, #1196): keep it on one")
+  })
+
+  it("a prepaid number listed twice is planned once", () => {
+    const plan = planSettlement(
+      statement({ prepaidOrderNumbers: ["RPD-2026-010473", "RPD-2026-010473"] }),
+      [prepaidOrder()],
+    )
+    expect(plan.prepaidLines).toHaveLength(1)
+  })
+})
+
+describe("hasPendingWrites", () => {
+  it("false when every matched line is applied and nothing matched is pending", () => {
+    const plan = planSettlement(statement({ prepaidOrderNumbers: [] }), [
+      order({ sale_type: "paid", rapido_settlement: { no: "STM-CFD5292D" } }),
+    ])
+    expect(hasPendingWrites(plan)).toBe(false)
+  })
+
+  it("false when nothing is matched at all", () => {
+    expect(hasPendingWrites(planSettlement(statement(), []))).toBe(false)
+  })
+
+  it("true for a pending cash line", () => {
+    expect(hasPendingWrites(planSettlement(statement(), [order({ sale_type: "paid" })]))).toBe(true)
+  })
+})
+
+describe("prepaidPatch", () => {
+  it("records the settlement as fee only: cod 0, prepaid, no payment or method keys", () => {
+    expect(prepaidPatch(statement())).toEqual({
+      rapido_settlement: {
+        no: "STM-CFD5292D",
+        date: "2026-11-20",
+        via: "bank",
+        ref: "FT263249V3JG",
+        grossCod: 2150,
+        codFee: 21.5,
+        invoiceDeduction: 280,
+        net: 1848.5,
+        cod: 0,
+        prepaid: true,
+      },
+    })
+  })
+})
+
 describe("settlementPatch", () => {
   it("records the settlement summary, the order's own COD and how the customer paid", () => {
     const s = statement()
@@ -262,6 +375,7 @@ describe("validateStatement", () => {
     ["a line paid by card", { lines: [{ orderNumber: "RPD-2026-1", date: "2026-11-19", customerPaid: "Card", cod: 1 }] }],
     ["a non-number total", { net: "1848.5" }],
     ["prepaid not a list", { prepaidOrderNumbers: null }],
+    ["an order both a cash line and prepaid", { prepaidOrderNumbers: ["RPD-2026-010472"] }],
   ])("rejects %s", (_label, over) => {
     const result = validateStatement({ ...statement(), ...over })
     expect(result).toHaveProperty("error")
@@ -290,6 +404,7 @@ describe("groupSettlements", () => {
       { id: "o2", display_id: 2, metadata: { rapido_order_number: "RPD-2", rapido_settlement: sum("STM-B", "2026-11-20", 3000) } },
       { id: "o3", display_id: 3, metadata: { rapido_order_number: "RPD-3", rapido_settlement: sum("STM-A", "2026-11-09", 2000) } },
       { id: "o4", display_id: 4, metadata: { rapido_order_number: "RPD-4" } },
+      { id: "o5", display_id: 5, metadata: { rapido_order_number: "RPD-5", rapido_settlement: { ...sum("STM-A", "2026-11-09", 0), prepaid: true } } },
     ]
     const groups = groupSettlements(rows)
     expect(groups.map((g) => g.no)).toEqual(["STM-B", "STM-A"])
@@ -303,8 +418,9 @@ describe("groupSettlements", () => {
       invoiceDeduction: 280,
       net: 2690,
       orders: [
-        { id: "o1", displayId: 1, orderNumber: "RPD-1", cod: 1000 },
-        { id: "o3", displayId: 3, orderNumber: "RPD-3", cod: 2000 },
+        { id: "o1", displayId: 1, orderNumber: "RPD-1", cod: 1000, prepaid: false },
+        { id: "o3", displayId: 3, orderNumber: "RPD-3", cod: 2000, prepaid: false },
+        { id: "o5", displayId: 5, orderNumber: "RPD-5", cod: 0, prepaid: true },
       ],
     })
   })

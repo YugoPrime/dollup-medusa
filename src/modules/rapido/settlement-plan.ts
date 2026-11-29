@@ -10,8 +10,12 @@
  *   own act. Never for orders created before 2 Nov 2026 (filed VAT quarters),
  *   never for Card / Other.
  * - An order not marked paid yet gets marked paid for its line's COD.
- * - Prepaid orders come only from the statement's note and are never changed.
- * - A statement already recorded on any of its orders is "already applied".
+ * - Prepaid orders come only from the statement's note. They record the
+ *   settlement as fee only (cod 0, prepaid) so the history shows every
+ *   delivery the invoice covers; their payment and method never change, and
+ *   a record from another statement on them is kept.
+ * - A statement is "already applied" when every matched order (cash and
+ *   prepaid) carries it.
  *
  * RapidoStatement must stay identical to dollup-admin src/lib/rapido-statement.ts.
  */
@@ -57,12 +61,24 @@ export type SettlementLine = {
   applied: boolean
 }
 
+/** A prepaid / no-cash order from the statement's note: delivery fee only. */
+export type PrepaidLine = {
+  orderNumber: string
+  orderId: string | null
+  displayId: number | null
+  note: string | null
+  /** Nothing to write: it carries this statement, or another one (kept). */
+  applied: boolean
+}
+
 export type SettlementPlan = {
-  /** Every matched line is applied (re-upload writes nothing). */
+  /** Every matched line, cash and prepaid, is applied (re-upload writes nothing). */
   alreadyApplied: boolean
   lines: SettlementLine[]
+  /** Cash lines no order carries. */
   notFound: string[]
   prepaid: string[]
+  prepaidLines: PrepaidLine[]
 }
 
 /** What each order of a statement stores (metadata.rapido_settlement). */
@@ -75,8 +91,10 @@ export type SettlementSummary = {
   codFee: number
   invoiceDeduction: number
   net: number
-  /** This order's own COD in the statement. */
+  /** This order's own COD in the statement (0 for a prepaid order). */
   cod: number
+  /** A prepaid order: only the delivery fee was settled. */
+  prepaid?: true
 }
 
 const NEVER_CHANGED = new Set(["Card", "Other"])
@@ -157,21 +175,44 @@ export function planSettlement(
     }
   })
 
-  const matched = lines.filter((l) => l.orderId)
+  const prepaidLines = [...new Set(statement.prepaidOrderNumbers)].map(
+    (orderNumber): PrepaidLine => {
+      const base: PrepaidLine = { orderNumber, orderId: null, displayId: null, note: null, applied: false }
+      const matches = byNumber.get(orderNumber) ?? []
+      if (matches.length === 0) return { ...base, note: "not linked to a Doll Up order" }
+      if (matches.length > 1) {
+        const ids = matches.map((m) => `#${m.displayId ?? "?"}`).join(", ")
+        return { ...base, note: `carried by ${matches.length} orders (${ids}): keep it on one` }
+      }
+      const o = matches[0]
+      const recorded = settlementNo(o.metadata)
+      return {
+        ...base,
+        orderId: o.id,
+        displayId: o.displayId,
+        note: recorded && recorded !== statement.statementNo ? `already in ${recorded}: kept` : null,
+        applied: recorded !== null,
+      }
+    },
+  )
+
+  const matched = [...lines, ...prepaidLines].filter((l) => l.orderId)
   return {
     alreadyApplied: matched.length > 0 && matched.every((l) => l.applied),
     lines,
     notFound,
     prepaid: [...statement.prepaidOrderNumbers],
+    prepaidLines,
   }
 }
 
-/** The metadata patch for one matched line (payment handled separately). */
-export function settlementPatch(
-  statement: RapidoStatement,
-  line: SettlementLine,
-): Record<string, unknown> {
-  const summary: SettlementSummary = {
+/** Some matched order, cash or prepaid, still has something to write. */
+export function hasPendingWrites(plan: SettlementPlan): boolean {
+  return [...plan.lines, ...plan.prepaidLines].some((l) => l.orderId && !l.applied)
+}
+
+function summaryOf(statement: RapidoStatement, cod: number): SettlementSummary {
+  return {
     no: statement.statementNo,
     date: statement.settlementDate,
     via: statement.via,
@@ -180,14 +221,27 @@ export function settlementPatch(
     codFee: statement.codFee,
     invoiceDeduction: statement.invoiceDeduction,
     net: statement.net,
-    cod: line.cod,
+    cod,
   }
+}
+
+/** The metadata patch for one matched line (payment handled separately). */
+export function settlementPatch(
+  statement: RapidoStatement,
+  line: SettlementLine,
+): Record<string, unknown> {
+  const summary = summaryOf(statement, line.cod)
   const patch: Record<string, unknown> = {
     rapido_settlement: summary,
     rapido_customer_paid: line.customerPaid,
   }
   if (line.methodTo) patch.payment_method = line.methodTo
   return patch
+}
+
+/** The metadata patch for a prepaid order: the settlement only, fee only. */
+export function prepaidPatch(statement: RapidoStatement): Record<string, unknown> {
+  return { rapido_settlement: { ...summaryOf(statement, 0), prepaid: true } }
 }
 
 // ---------------------------------------------------------------- validation
@@ -246,6 +300,9 @@ export function validateStatement(input: unknown): RapidoStatement | { error: st
   ) {
     return { error: "prepaid orders must be a list of RPD numbers" }
   }
+  const cashNumbers = new Set(lines.map((l) => l.orderNumber))
+  const both = (s.prepaidOrderNumbers as string[]).find((n) => cashNumbers.has(n))
+  if (both) return { error: `${both} is both a COD line and a prepaid order` }
   for (const key of ["grossCod", "codFee", "invoiceDeduction", "net"] as const) {
     if (!isNum(s[key])) return { error: `${key} must be a number` }
   }
@@ -269,7 +326,13 @@ export function validateStatement(input: unknown): RapidoStatement | { error: st
 // ------------------------------------------------------------------- history
 
 export type SettlementHistoryRow = Omit<SettlementSummary, "cod"> & {
-  orders: { id: string; displayId: number | null; orderNumber: string; cod: number }[]
+  orders: {
+    id: string
+    displayId: number | null
+    orderNumber: string
+    cod: number
+    prepaid: boolean
+  }[]
 }
 
 export function groupSettlements(
@@ -300,6 +363,7 @@ export function groupSettlements(
       displayId: typeof r.display_id === "number" ? r.display_id : null,
       orderNumber: pickRapidoNumber(meta) ?? "",
       cod: Number(s.cod ?? 0),
+      prepaid: s.prepaid === true,
     })
   }
   return [...groups.values()].sort(
