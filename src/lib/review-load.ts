@@ -6,7 +6,7 @@ import { REVIEW_MODULE, type ReviewDTO, type ReviewRequestDTO } from "../modules
 import { reviewPhotoCrud } from "../modules/review/photo-crud"
 import type ReviewModuleService from "../modules/review/service"
 import { mauritiusToday } from "./mauritius-date"
-import { orderKind, type ProductLike, type ReviewKind } from "./review-rules"
+import { orderKind, type DueFulfillment, type ProductLike, type ReviewKind } from "./review-rules"
 import {
   buildQueue,
   buildStaffReviews,
@@ -158,6 +158,10 @@ export const QUEUE_ORDER_FIELDS = [
   "metadata",
   // DM orders keep the phone on the shipping address.
   "shipping_address.phone",
+  // When it was marked delivered: the ask waits for it (reviewDueDate).
+  "fulfillments.created_at",
+  "fulfillments.delivered_at",
+  "fulfillments.canceled_at",
 ]
 
 type RawQueueOrder = RawOrder & {
@@ -165,6 +169,7 @@ type RawQueueOrder = RawOrder & {
   created_at?: Date | string | null
   metadata?: Record<string, unknown> | null
   shipping_address?: (RawOrder["shipping_address"] & { phone?: string | null }) | null
+  fulfillments?: (DueFulfillment | null)[] | null
 }
 
 /** Raw order row + loaded products -> QueueOrder (pure). */
@@ -176,6 +181,7 @@ export function toQueueOrder(o: RawQueueOrder, products: Map<string, ProductLike
     created_at:
       created && !Number.isNaN(created.getTime()) ? created.toISOString() : String(o.created_at ?? ""),
     metadata: o.metadata ?? null,
+    fulfillments: o.fulfillments ?? [],
     email: o.email ?? null,
     phone: phone || null,
   }

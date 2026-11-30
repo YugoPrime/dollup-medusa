@@ -60,35 +60,60 @@ describe("review rules", () => {
   it("words points by kind", () => {
     expect([wordsPoints("photo"), wordsPoints("words"), wordsPoints("private")]).toEqual([25, 50, 50])
   })
-  it("due date", () => {
-    const o = (meta: Record<string, unknown>, created = "2026-11-20T08:00:00Z") =>
-      ({ status: "pending", created_at: created, metadata: meta })
-    expect(reviewDueDate(o({ delivery_method: "Home Delivery", delivery_date: "2026-11-25" }))).toBe("2026-11-27")
-    expect(reviewDueDate(o({ delivery_method: "Postage", delivery_date: "2026-11-25" }))).toBe("2026-11-30")
-    expect(reviewDueDate(o({ delivery_method: "Rodrigues Postage", delivery_date: "2026-11-25" }))).toBe("2026-11-30")
-    // 21:30 UTC on 20 Nov is 01:30 on 21 Nov in Mauritius
-    expect(reviewDueDate(o({ delivery_method: "Pick Up", delivery_date: "" }, "2026-11-20T21:30:00Z"))).toBe("2026-11-23")
-    expect(reviewDueDate(o({ delivery_method: "Home Delivery", delivery_date: "2026-11-25", point_of_sale: "DailyRelief" }))).toBeNull()
-    expect(reviewDueDate(o({ delivery_method: "Courier X", delivery_date: "2026-11-25" }))).toBeNull()
+  // Rahvi, 1 Dec 2026: the ask goes 1 day after we mark the order delivered
+  // (the fulfillment), never from the booked date alone.
+  type F = { created_at?: string | null; delivered_at?: string | null; canceled_at?: string | null }
+  const o = (meta: Record<string, unknown>, fulfillments: F[] = [], created = "2026-11-20T08:00:00Z") =>
+    ({ status: "pending", created_at: created, metadata: meta, fulfillments })
+  it("due 1 day after the order is marked delivered", () => {
+    const delivered25 = [{ created_at: "2026-11-25T06:00:00Z" }]
+    expect(reviewDueDate(o({ delivery_method: "Home Delivery", delivery_date: "2026-11-20" }, delivered25))).toBe("2026-11-26")
+    expect(reviewDueDate(o({ delivery_method: "My Delivery" }, delivered25))).toBe("2026-11-26")
+    expect(reviewDueDate(o({ delivery_method: "Pick Up", delivery_date: "2026-11-20" }, delivered25))).toBe("2026-11-26")
+    // Rapido's delivered date wins over when the fulfillment was made.
+    expect(reviewDueDate(o({ delivery_method: "Home Delivery" }, [{ created_at: "2026-11-24T06:00:00Z", delivered_at: "2026-11-25T15:00:00Z" }]))).toBe("2026-11-26")
+    // 21:30 UTC on 25 Nov is 01:30 on 26 Nov in Mauritius
+    expect(reviewDueDate(o({ delivery_method: "Pick Up" }, [{ created_at: "2026-11-25T21:30:00Z" }]))).toBe("2026-11-27")
   })
-  it("tolerates malformed dates", () => {
-    const o = (date: string, created = "2026-11-20T08:00:00Z") =>
-      ({ status: "pending", created_at: created, metadata: { delivery_method: "Home Delivery", delivery_date: date } })
-    expect(reviewDueDate(o("tbd"))).toBe("2026-11-22")
-    expect(reviewDueDate(o("25/11/2026"))).toBe("2026-11-22")
-    expect(reviewDueDate(o("2026-11-25T10:00"))).toBe("2026-11-22")
-    expect(reviewDueDate(o("", "not a date"))).toBeNull()
-    expect(isAskable(o("", "not a date"), "2026-11-27")).toBe(false)
+  it("uses the newest live fulfillment when Medusa returns Date objects", () => {
+    // As text, "Wed Nov 25 …" sorts after "Mon Nov 30 …": compare times, not strings.
+    const fs = [
+      { created_at: new Date("2026-11-30T06:00:00Z") as unknown as string },
+      { created_at: new Date("2026-11-25T06:00:00Z") as unknown as string },
+    ]
+    expect(reviewDueDate(o({ delivery_method: "Pick Up" }, fs))).toBe("2026-12-01")
+  })
+  it("not delivered yet means not due (a late pickup is never asked)", () => {
+    expect(reviewDueDate(o({ delivery_method: "Pick Up", delivery_date: "2026-10-27" }))).toBeNull()
+    expect(reviewDueDate(o({ delivery_method: "Home Delivery", delivery_date: "2026-11-25" }, [{ created_at: "2026-11-25T06:00:00Z", canceled_at: "2026-11-25T07:00:00Z" }]))).toBeNull()
+  })
+  it("manual-only orders (dm_delivered, no fulfillment) count from the booked day", () => {
+    expect(reviewDueDate(o({ delivery_method: "Home Delivery", delivery_date: "2026-11-25", dm_delivered: true }))).toBe("2026-11-26")
+    expect(reviewDueDate(o({ delivery_method: "Home Delivery", delivery_date: "tbd", dm_delivered: true }))).toBe("2026-11-21")
+  })
+  it("postage: 5 days after posting", () => {
+    const posted25 = [{ created_at: "2026-11-25T06:00:00Z" }]
+    expect(reviewDueDate(o({ delivery_method: "Postage" }, posted25))).toBe("2026-11-30")
+    expect(reviewDueDate(o({ delivery_method: "Rodrigues Postage" }, posted25))).toBe("2026-11-30")
+    expect(reviewDueDate(o({ delivery_method: "Postage", delivery_date: "2026-11-25" }))).toBeNull()
+  })
+  it("never asked: DailyRelief, unknown way, unreadable dates", () => {
+    const delivered25 = [{ created_at: "2026-11-25T06:00:00Z" }]
+    expect(reviewDueDate(o({ delivery_method: "Home Delivery", point_of_sale: "DailyRelief" }, delivered25))).toBeNull()
+    expect(reviewDueDate(o({ delivery_method: "Courier X" }, delivered25))).toBeNull()
+    expect(reviewDueDate(o({ delivery_method: "Home Delivery" }, [{ created_at: "not a date" }]))).toBeNull()
+    expect(reviewDueDate(o({ delivery_method: "Home Delivery", dm_delivered: true }, [], "not a date"))).toBeNull()
+    expect(isAskable(o({ delivery_method: "Home Delivery", dm_delivered: true }, [], "not a date"), "2026-11-27")).toBe(false)
   })
   it("askable window", () => {
-    const due = (d: string, extra: Record<string, unknown> = {}, status = "pending") =>
-      ({ status, created_at: "2026-10-01T08:00:00Z", metadata: { delivery_method: "Home Delivery", delivery_date: d, ...extra } })
-    expect(isAskable(due("2026-11-25"), "2026-11-27")).toBe(true) // due today
-    expect(isAskable(due("2026-11-26"), "2026-11-27")).toBe(false) // due tomorrow
-    expect(isAskable(due("2026-10-26"), "2026-11-27")).toBe(true) // due 2026-10-28 = 30 days ago
-    expect(isAskable(due("2026-10-25"), "2026-11-27")).toBe(false) // 31 days ago
-    expect(isAskable(due("2026-11-25", {}, "canceled"), "2026-11-27")).toBe(false)
-    expect(isAskable(due("2026-11-25", { exchanged_from: "order_x" }), "2026-11-27")).toBe(false)
+    const due = (day: string, extra: Record<string, unknown> = {}, status = "pending") =>
+      ({ status, created_at: "2026-10-01T08:00:00Z", metadata: { delivery_method: "Home Delivery", ...extra }, fulfillments: [{ created_at: `${day}T06:00:00Z` }] })
+    expect(isAskable(due("2026-11-26"), "2026-11-27")).toBe(true) // due today
+    expect(isAskable(due("2026-11-27"), "2026-11-27")).toBe(false) // due tomorrow
+    expect(isAskable(due("2026-10-27"), "2026-11-27")).toBe(true) // due 2026-10-28 = 30 days ago
+    expect(isAskable(due("2026-10-26"), "2026-11-27")).toBe(false) // 31 days ago
+    expect(isAskable(due("2026-11-26", {}, "canceled"), "2026-11-27")).toBe(false)
+    expect(isAskable(due("2026-11-26", { exchanged_from: "order_x" }), "2026-11-27")).toBe(false)
   })
   it("display name, token, link, status, website test", () => {
     expect(displayName("Anisha", "Ramdoo", "photo")).toBe("Anisha R.")

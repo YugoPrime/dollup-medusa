@@ -14,6 +14,7 @@ import {
   productKind,
   reviewDueDate,
   reviewLink,
+  type DueFulfillment,
   type ReviewKind,
 } from "./review-rules"
 import type { OrderForReview } from "./review-submit"
@@ -28,6 +29,7 @@ import type { OrderForReview } from "./review-submit"
 export type QueueOrder = OrderForReview & {
   created_at: string
   metadata: Record<string, unknown> | null
+  fulfillments?: (DueFulfillment | null)[] | null
   email: string | null
   phone: string | null
 }

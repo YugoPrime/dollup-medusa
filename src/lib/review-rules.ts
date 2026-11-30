@@ -72,10 +72,17 @@ export function wordsPoints(kind: ReviewKind): number {
     : REVIEW_POINTS.wordsOtherOrder
 }
 
+export type DueFulfillment = {
+  created_at?: Date | string | null
+  delivered_at?: Date | string | null
+  canceled_at?: Date | string | null
+}
+
 export type DueOrderLike = {
   status: string
   created_at: Date | string
   metadata: Record<string, unknown> | null
+  fulfillments?: (DueFulfillment | null)[] | null
 }
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/
@@ -85,25 +92,46 @@ const POSTAGE_METHODS = new Set([
   "Express Postage",
   "Rodrigues Postage",
 ])
+/** Rahvi, 1 Dec 2026: ask 1 day after the order is marked delivered. */
+const DAYS_AFTER_DELIVERED = 1
+/** Postage: the fulfillment is the posting, so allow for the post. */
+const DAYS_AFTER_POSTED = 5
+
+function toMauritiusDay(value: Date | string | null | undefined): string | null {
+  if (!value) return null
+  const d = new Date(value)
+  return Number.isNaN(d.getTime()) ? null : mauritiusToday(d)
+}
+
+/**
+ * The Mauritius day the order was marked delivered (posted, for postage): the
+ * newest live fulfillment, its delivered_at (Rapido) before its created_at
+ * (admin Mark delivered / collected / posted). Manual-only orders have no
+ * fulfillment, only dm_delivered: they count from the booked day.
+ */
+function deliveredDay(o: DueOrderLike): string | null {
+  const live = (o.fulfillments ?? [])
+    .filter((f): f is DueFulfillment => !!f && !f.canceled_at && !!f.created_at)
+    .sort((a, b) => new Date(b.created_at!).getTime() - new Date(a.created_at!).getTime())[0]
+  if (live) return toMauritiusDay(live.delivered_at) ?? toMauritiusDay(live.created_at)
+  const meta = o.metadata ?? {}
+  if (meta.dm_delivered !== true) return null
+  const raw = typeof meta.delivery_date === "string" ? meta.delivery_date.trim() : ""
+  return DATE_RE.test(raw) ? raw : toMauritiusDay(o.created_at)
+}
 
 export function reviewDueDate(o: DueOrderLike): string | null {
   const meta = o.metadata ?? {}
   if (meta.point_of_sale === "DailyRelief") return null
   const method = typeof meta.delivery_method === "string" ? meta.delivery_method : ""
   const days = LOCAL_METHODS.has(method)
-    ? 2
+    ? DAYS_AFTER_DELIVERED
     : POSTAGE_METHODS.has(method)
-      ? 5
+      ? DAYS_AFTER_POSTED
       : null
   if (days === null) return null
-  const raw = typeof meta.delivery_date === "string" ? meta.delivery_date.trim() : ""
-  let base = DATE_RE.test(raw) ? raw : ""
-  if (!base) {
-    const created = new Date(o.created_at)
-    if (Number.isNaN(created.getTime())) return null
-    base = mauritiusToday(created)
-  }
-  return addDaysToMauritiusDate(base, days)
+  const base = deliveredDay(o)
+  return base ? addDaysToMauritiusDate(base, days) : null
 }
 
 export function isAskable(o: DueOrderLike, today: string): boolean {

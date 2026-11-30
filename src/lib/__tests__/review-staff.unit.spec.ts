@@ -44,8 +44,9 @@ function order(over: Partial<QueueOrder> = {}): QueueOrder {
     email: "dm-23057000000@dollupboutique.local",
     phone: "+230 5700 0000",
     created_at: "2026-11-20T08:00:00.000Z",
-    // Home Delivery on the 24th: due on the 26th.
+    // Booked the 24th, marked delivered the 25th: due on the 26th.
     metadata: { source: "dm_admin", delivery_method: "Home Delivery", delivery_date: "2026-11-24" },
+    fulfillments: [{ created_at: "2026-11-25T06:00:00.000Z" }],
     items: [dress],
     ...over,
   }
@@ -120,10 +121,11 @@ describe("buildQueue", () => {
     ["a cancelled order", order({ status: "canceled" }), {}],
     ["an unconverted draft order", order({ status: "draft" }), {}],
     [
-      "an order not due yet (delivered the 26th, due the 28th)",
-      order({ metadata: { delivery_method: "Home Delivery", delivery_date: "2026-11-26" } }),
+      "an order not due yet (marked delivered the 27th, due the 28th)",
+      order({ fulfillments: [{ created_at: "2026-11-27T06:00:00.000Z" }] }),
       {},
     ],
+    ["an order never marked delivered (booked the 24th)", order({ fulfillments: [] }), {}],
   ]
 
   it.each(excluded)("excludes %s", (_name, o, ctx) => {
@@ -198,9 +200,9 @@ describe("buildQueue", () => {
   it("sorts oldest due first", () => {
     const rows = buildQueue(
       [
-        order({ id: "o_new", display_id: 3, metadata: { delivery_method: "Home Delivery", delivery_date: "2026-11-25" } }),
-        order({ id: "o_old", display_id: 1, metadata: { delivery_method: "Postage", delivery_date: "2026-11-01" } }),
-        order({ id: "o_mid", display_id: 2, metadata: { delivery_method: "Pick Up", delivery_date: "2026-11-20" } }),
+        order({ id: "o_new", display_id: 3, metadata: { delivery_method: "Home Delivery" }, fulfillments: [{ created_at: "2026-11-26T06:00:00.000Z" }] }),
+        order({ id: "o_old", display_id: 1, metadata: { delivery_method: "Postage" }, fulfillments: [{ created_at: "2026-11-01T06:00:00.000Z" }] }),
+        order({ id: "o_mid", display_id: 2, metadata: { delivery_method: "Pick Up" }, fulfillments: [{ created_at: "2026-11-21T06:00:00.000Z" }] }),
       ],
       noCtx(),
       TODAY,
@@ -618,6 +620,7 @@ const rawOrder = (over: Record<string, unknown> = {}) => ({
   email: "anais@example.com",
   created_at: new Date("2026-11-20T08:00:00.000Z"),
   metadata: { cart_type: "default", delivery_method: "Home Delivery", delivery_date: "2026-11-24" },
+  fulfillments: [{ created_at: new Date("2026-11-25T06:00:00.000Z"), delivered_at: null, canceled_at: null }],
   shipping_address: { first_name: "Anaïs", last_name: "Lebon", phone: " +230 5700 0000 " },
   items: [
     { title: "Satin Midi Dress", thumbnail: "https://cdn/a.jpg", product_id: "prod_a" },
@@ -675,6 +678,9 @@ describe("loadQueueRows", () => {
         "shipping_address.first_name",
         "items.thumbnail",
         "items.product_id",
+        "fulfillments.created_at",
+        "fulfillments.delivered_at",
+        "fulfillments.canceled_at",
       ]),
     )
     const productCalls = s.query.graph.mock.calls.filter((c: any[]) => c[0].entity === "product")

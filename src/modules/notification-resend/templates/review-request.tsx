@@ -26,9 +26,9 @@ function intro(kind: ReviewRequestEmailData["kind"], displayId: number): string 
     return "Just checking on your last order: is everything OK? A few words on the quality and a score out of 5 are all we need. Your reply stays private: your name is never shown with it."
   }
   if (kind === "words") {
-    return `Your order #${displayId} arrived a few days ago: are you happy with it? Tell us in a few words how the size and the fabric feel, with a score out of 5.`
+    return `Your order #${displayId} arrived recently: are you happy with it? Tell us in a few words how the size and the fabric feel, with a score out of 5.`
   }
-  return `Your order #${displayId} arrived a few days ago: how does it fit? If you have a minute, tell us the fit (small, true to size or big) and your score out of 5, and add a photo of you wearing it. Your face doesn't need to show.`
+  return `Your order #${displayId} arrived recently: how does it fit? If you have a minute, tell us the fit (small, true to size or big) and your score out of 5, and add a photo of you wearing it. Your face doesn't need to show.`
 }
 
 export default function ReviewRequestEmail(data: ReviewRequestEmailData) {
