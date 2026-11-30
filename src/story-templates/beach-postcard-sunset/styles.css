@@ -1,0 +1,65 @@
+/* beach-postcard-sunset: one colour, sunset tint, for a collection30 beachwear piece, 1 Dec 2026 to 28 Feb 2027
+ * (part 2 mockup, section 3, "Beach day"). The back photo sits in a life ring.
+ * No Christmas word is fixed: the small line and the line under the button are text
+ * fields the picker fills by date. Fonts and shared shapes come from ../_brand/christmas.css.
+ * The tints share one index.html; only the canvas background differs. */
+
+.xm-canvas { --bd-sea: #3FB8B0; --bd-sea-dk: #137E79; --bd-fish: #F08A66; background: linear-gradient(180deg, #FFD5BE 0%, #FFE9DB 32%, #FDF3E3 62%, #F6E2C4 100%); }
+/* starfish in place of gold stars */
+.xm-star { background: var(--bd-fish); }
+
+.bd-sun { position: absolute; z-index: 0; right: -170px; width: 560px; height: 560px; border-radius: 50%; background: radial-gradient(circle at 40% 40%, #FFE6B3, #FDBF82 60%, #F5A06A 100%); box-shadow: 0 0 0 48px rgba(253,191,130,.24), 0 0 0 104px rgba(253,191,130,.12); animation: bd-sun 4.5s ease-in-out infinite; }
+
+/* the small line follows the date ("Christmas is a" until 25 Dec, then "Every day is a") */
+.bd-k { position: absolute; top: 214px; left: 0; right: 0; font-size: 30px; letter-spacing: .3em; animation: xm-rise .6s ease-out .1s both; }
+.bd-h { position: absolute; top: 250px; left: 0; right: 0; font-size: 124px; font-style: italic; color: var(--xm-coral-dk); animation: xm-rise .7s ease-out .25s both; }
+
+.bd-stamp { position: absolute; z-index: 4; width: 168px; height: 200px; padding: 12px; background: #fff; border-radius: 4px; outline: 10px dotted #fff; outline-offset: -5px; box-shadow: 0 10px 20px rgba(20,60,70,.24); transform: rotate(7deg); animation: bd-stamp .5s cubic-bezier(.3,1.6,.5,1) .7s both; }
+.bd-stamp .in { position: relative; width: 100%; height: 100%; overflow: hidden; border-radius: 3px; background: linear-gradient(180deg, #C4ECE8 0 50%, #3FB8B0 50% 66%, #F4DDB6 66% 100%); }
+.bd-stamp .in::before { content: ''; position: absolute; left: 22px; top: 18px; width: 50px; height: 50px; border-radius: 50%; background: #FDB36E; box-shadow: 0 0 0 10px rgba(253,179,110,.3); }
+.bd-stamp .in b { position: absolute; left: 0; right: 0; bottom: 12px; text-align: center; font-size: 17px; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; color: #7A5A2E; }
+.bd-stamp .in em { position: absolute; right: 10px; top: 8px; font-family: "Playfair Display", serif; font-style: normal; font-weight: 700; font-size: 30px; color: var(--bd-sea-dk); }
+
+/* the back photo in a life ring; no back photo, no ring */
+.bd-ring { position: absolute; z-index: 5; border-radius: 50%; box-shadow: 0 18px 36px rgba(20,60,70,.3);
+  background: conic-gradient(from 22.5deg, #D9432F 0 45deg, #fff 0 90deg, #D9432F 0 135deg, #fff 0 180deg, #D9432F 0 225deg, #fff 0 270deg, #D9432F 0 315deg, #fff 0 360deg);
+  animation: bd-ringIn .9s cubic-bezier(.3,1.4,.5,1) .5s both, bd-bob 3.6s ease-in-out 1.4s infinite; }
+.bd-ring:has(img:not([src])) { display: none; }
+.bd-ring .ball { position: absolute; border-radius: 50%; overflow: hidden; background: #fff; box-shadow: inset 0 0 0 3px rgba(0,0,0,.08); }
+.bd-ring .ball img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 30%; display: block; }
+.bd-ring .btag { position: absolute; left: 50%; bottom: -14px; transform: translateX(-50%); background: var(--xm-ink); color: var(--xm-cream); font-weight: 700; letter-spacing: .2em; text-transform: uppercase; border-radius: 999px; white-space: nowrap; }
+
+/* text block */
+.txt { position: absolute; z-index: 3; left: 60px; right: 60px; display: flex; flex-direction: column; align-items: center; }
+.pname { font-size: 66px; line-height: 1.04; text-wrap: balance; animation: xm-rise .6s ease-out 1.0s both; }
+.prow { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; column-gap: 34px; row-gap: 12px; animation: xm-rise .6s ease-out 1.25s both; }
+.price { font-family: "Playfair Display", serif; font-weight: 700; font-size: 86px; color: var(--xm-coral-dk); }
+.size { background: var(--bd-sea-dk); color: #fff; font-weight: 700; font-size: 28px; letter-spacing: .12em; text-transform: uppercase; padding: 14px 30px; border-radius: 999px; white-space: nowrap; }
+.sku { font-weight: 600; font-size: 26px; letter-spacing: .08em; color: var(--xm-muted); white-space: nowrap; }
+.cta { text-align: center; margin-top: 4px; }
+.cta span { display: inline-block; background: var(--xm-coral); color: #fff; font-weight: 700; font-size: 34px; letter-spacing: .16em; text-transform: uppercase; padding: 30px 62px; border-radius: 999px; box-shadow: 0 16px 32px rgba(198,74,54,.3); animation: xm-rise .6s ease-out 1.5s both, xm-pulse 2.2s ease-in-out 2.4s infinite; }
+/* the line under the button follows the date too (advent door until 24 Dec, then "New in ...") */
+.advf { font-size: 29px; color: var(--xm-ink-soft); animation: xm-rise .6s ease-out 1.8s both; }
+
+/* two bands of waves; each SVG is two canvases wide and slides by one */
+.bd-waves { position: absolute; z-index: 2; left: 0; bottom: 0; width: 1080px; height: 150px; overflow: hidden; }
+.bd-waves svg { position: absolute; left: 0; bottom: 0; width: 2160px; height: 150px; display: block; }
+.bd-waves svg.w1 { animation: bd-wave 11s linear infinite; }
+.bd-waves svg.w2 { animation: bd-wave 7s linear infinite; }
+
+@keyframes bd-sun { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.06); } }
+@keyframes bd-stamp { from { opacity: 0; transform: rotate(18deg) scale(1.6); } to { opacity: 1; transform: rotate(7deg); } }
+@keyframes bd-ringIn { from { opacity: 0; transform: translateX(-260px) rotate(-70deg); } to { opacity: 1; transform: none; } }
+@keyframes bd-bob { 0%, 100% { transform: translateY(0) rotate(0deg); } 50% { transform: translateY(-12px) rotate(5deg); } }
+@keyframes bd-wave { to { transform: translateX(-1080px); } }
+
+/* one colour: a tilted postcard with a stamp; the photo is visible from frame 0, zoom only */
+.bd-sun { top: 520px; }
+.bd-card { position: absolute; z-index: 1; top: 410px; left: 120px; width: 800px; height: 850px; background: #fff; border: 18px solid #fff; border-radius: 26px; box-shadow: 0 26px 50px rgba(20,80,90,.22); transform: rotate(-2deg); }
+.bd-card .pclip { position: absolute; inset: 0; overflow: hidden; border-radius: 10px; }
+.bd-card .pclip img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 24%; display: block; animation: xm-zoomSlow 7s ease-out both; }
+.bd-stamp { left: 806px; top: 372px; }
+.bd-ring { left: 40px; top: 946px; width: 336px; height: 336px; }
+.bd-ring .ball { inset: 44px; }
+.bd-ring .btag { font-size: 24px; padding: 10px 26px; }
+.txt { top: 1312px; gap: 20px; }

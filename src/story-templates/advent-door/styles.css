@@ -1,0 +1,13 @@
+/* advent-door: "Door N is open", posted 00:05 MU on 2–24 Dec (mockup section 2A,
+ * "gift door"). Shared look in ../_brand/christmas.css. No offer text, ever. */
+
+.dA-k { position: absolute; top: 290px; left: 0; right: 0; animation: xm-rise .6s ease-out .1s both; }
+
+.xm-gift { position: absolute; top: 500px; left: 220px; width: 640px; height: 720px; --xm-t0: 1.2s; }
+
+.dA-h { position: absolute; top: 1300px; left: 0; right: 0; font-size: 130px; animation: xm-rise .7s ease-out 2.3s both; }
+.dA-sub { position: absolute; top: 1470px; left: 0; right: 0; animation: xm-rise .6s ease-out 2.7s both; }
+.dA-url { position: absolute; top: 1550px; left: 0; right: 0; text-align: center; }
+.dA-url .xm-url { font-size: 46px; padding: 26px 54px; box-shadow: 0 14px 30px rgba(198,74,54,.32); animation: xm-rise .6s ease-out 2.9s both, xm-pulse 1.6s ease-in-out 3.8s infinite; }
+.dA-foot { position: absolute; top: 1712px; left: 0; right: 0; animation: xm-rise .6s ease-out 3.2s both; }
+.dA-x { position: absolute; top: 1775px; left: 0; right: 0; font-family: "Playfair Display", serif; font-style: italic; font-weight: 500; font-size: 40px; color: var(--xm-coral-dk); text-align: center; animation: xm-rise .6s ease-out 3.2s both; }

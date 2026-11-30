@@ -36,8 +36,18 @@ describe("template-loader", () => {
     // framed-gallery-1color), 2-color-front swipe-through-2color, and back
     // template cardflip-front-back added.
     // 2026-05-31: diagonal-2color-wipe removed (off-brand).
+    // 2026-11-20: Christmas 2026 — advent-* (pre-rendered advent stories) and
+    // xmas-* (collection30 dresses, 1–25 Dec) added.
     const slugs = (await listTemplates(TEMPLATES_ROOT)).map((template) => template.slug)
     expect(slugs).toEqual([
+      "advent-door",
+      "advent-finale",
+      "advent-launch",
+      "advent-teaser",
+      "beach-duo",
+      "beach-duo-sunset",
+      "beach-postcard",
+      "beach-postcard-sunset",
       "bigprice-cutout-hero",
       "cardflip-front-back",
       "color-mood-rail",
@@ -62,6 +72,10 @@ describe("template-loader", () => {
       "new-drop-arch-cream",
       "new-drop-arch-sage",
       "on-sale",
+      "party-edit",
+      "party-edit-champagne",
+      "party-edit-duo",
+      "party-edit-duo-champagne",
       "product-1color",
       "product-1color-blush",
       "product-1color-coral",
@@ -82,6 +96,14 @@ describe("template-loader", () => {
       "receipt-tag-1color",
       "split-thirds-editorial",
       "swipe-through-2color",
+      "xmas-bauble",
+      "xmas-bauble-cream",
+      "xmas-list",
+      "xmas-list-blush",
+      "xmas-list-duo",
+      "xmas-list-duo-blush",
+      "xmas-two-gifts",
+      "xmas-two-gifts-cream",
     ])
   })
 })

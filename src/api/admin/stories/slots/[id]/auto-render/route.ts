@@ -13,6 +13,7 @@ import {
 } from "../../../../../../modules/stories-render/cloud/dispatch"
 import { resolveRenderMode } from "../../../../../../modules/stories-render/cloud/mode"
 import { STORIES_RENDER_MODULE } from "../../../../../../modules/stories-render"
+import { planDateOf } from "../../../../../../modules/stories-render/christmas"
 import { pickTemplate } from "../../../../../../modules/stories-render/picker"
 import type StoriesRenderModuleService from "../../../../../../modules/stories-render/service"
 
@@ -50,7 +51,9 @@ export async function POST(req: AuthenticatedMedusaRequest, res: MedusaResponse)
   }
 
   const snapshot = (slot.product_snapshot ?? null) as ProductSnapshot | null
-  const picked = pickTemplate(snapshot, slot.slot_index)
+  const picked = pickTemplate(snapshot, slot.slot_index, undefined, {
+    planDate: planDateOf(slot.scheduled_at),
+  })
   if (!picked) {
     res.status(400).json({
       message: snapshot

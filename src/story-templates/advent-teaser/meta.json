@@ -1,0 +1,15 @@
+{
+  "slug": "advent-teaser",
+  "name": "Advent · Teaser countdown",
+  "category": "editorial",
+  "duration_seconds": 7,
+  "wave": 0,
+  "slots": [],
+  "text_overrides": [
+    {
+      "id": "countdown",
+      "default": "in 3 days",
+      "max_chars": 12
+    }
+  ]
+}

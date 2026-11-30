@@ -1,0 +1,20 @@
+{
+  "slug": "advent-door",
+  "name": "Advent · Door N is open",
+  "category": "editorial",
+  "duration_seconds": 8,
+  "wave": 0,
+  "slots": [],
+  "text_overrides": [
+    {
+      "id": "door",
+      "default": "5",
+      "max_chars": 2
+    },
+    {
+      "id": "countdown",
+      "default": "20 days to Christmas",
+      "max_chars": 22
+    }
+  ]
+}

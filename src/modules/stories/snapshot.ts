@@ -55,6 +55,12 @@ export type ProductSnapshot = {
    *  than false-firing the NEW ARRIVAL badge on older products. */
   is_new_arrival: boolean
   picked_at: string
+  /** Product tag values (e.g. "collection30"). Optional: snapshots stored
+   *  before 2026-11-20 have none, and count as untagged. */
+  tags?: string[]
+  /** Ids of the categories the product is directly assigned to. Optional for
+   *  the same reason as `tags`. */
+  category_ids?: string[]
 }
 
 const NEW_ARRIVAL_WINDOW_DAYS = 30
@@ -148,5 +154,7 @@ export function buildSnapshot(product: ProductLike): ProductSnapshot {
     variant_in_stock_count: variantsInStock.length,
     is_new_arrival: isNewArrival,
     picked_at: new Date(now).toISOString(),
+    tags: product.tags ?? [],
+    category_ids: product.category_ids ?? [],
   }
 }

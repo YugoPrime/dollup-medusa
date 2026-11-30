@@ -15,13 +15,31 @@ export type CloudSlot = {
   pick_attempt?: number | null
 }
 
+/** The render service's music folders this backend may ask for (tenant `audio_pools`). */
+export type AudioPool = "dollup" | "dollup-christmas"
+
+/**
+ * Christmas designs (`xmas-*`: dresses and lingerie) get the Christmas tracks;
+ * everything else, Beach day and the Party Edit included, keeps the usual
+ * Doll Up music. The render service refuses (403) a pool the tenant lacks, so
+ * its tenant secret must list `dollup-christmas` before this ships.
+ *
+ * The pool is part of the service's content hash but not of the job id built
+ * below. Changing this rule (say, dropping the Christmas pool in January) makes
+ * a re-send of an already-sent slot a 409 under the same id, and Medusa never
+ * re-sends after a 409: change it only when no xmas-* slot is still waiting to render.
+ */
+export function audioPoolFor(templateSlug: string): AudioPool {
+  return templateSlug.startsWith("xmas-") ? "dollup-christmas" : "dollup"
+}
+
 export type CloudJobRequest = {
   job_id: string
   template: string
   images: Record<string, string>
   text: Record<string, string>
   brand: null
-  audio: { pool: "dollup"; seed: string; index: number }
+  audio: { pool: AudioPool; seed: string; index: number }
   output_key: string
   callback_url: string
 }
@@ -69,7 +87,7 @@ export function buildCloudJob(
     images: req.slot_inputs,
     text: req.text_overrides,
     brand: null,
-    audio: { pool: "dollup", seed: slot.plan_id, index: slot.slot_index },
+    audio: { pool: audioPoolFor(req.template_slug), seed: slot.plan_id, index: slot.slot_index },
     output_key: prod
       ? r2KeyFor(slot.id, hash)
       : `stories-shadow/${slot.id}/${hash}.mp4`,

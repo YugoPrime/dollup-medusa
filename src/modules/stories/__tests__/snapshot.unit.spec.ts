@@ -58,6 +58,15 @@ describe("buildSnapshot", () => {
     expect(blue.sku).toBe("IS2328-BLUE-S")
   })
 
+  it("keeps the product's tags and direct category ids", () => {
+    const snap = buildSnapshot({ ...baseProduct, tags: ["collection30"], category_ids: ["pcat_X"] })
+    expect(snap.tags).toEqual(["collection30"])
+    expect(snap.category_ids).toEqual(["pcat_X"])
+    const bare = buildSnapshot(baseProduct)
+    expect(bare.tags).toEqual([])
+    expect(bare.category_ids).toEqual([])
+  })
+
   it("gives each colour its own price: lowest, highest and the lowest one's pre-sale price", () => {
     const snap = buildSnapshot({
       ...baseProduct,

@@ -196,13 +196,28 @@ export function isSocialExcluded(p: any): boolean {
  * Returns true when the URL's filename contains the color token as a hyphen-
  * delimited segment. Case-insensitive. Empty / unknown color returns false
  * so the caller can fall back to the full list.
+ *
+ * Two-word colours: the sourcing uploader (lib/sourcing/r2-upload.ts) turns
+ * every character outside [a-z0-9._-] into "_", so "Light Brown" is stored as
+ * "is2478-light_brown.jpg". Colour and file name are normalised the same way
+ * (a file that kept its space, URL-encoded, too) and the colour must be a
+ * whole segment, so "Red" never claims "rose_red".
  */
+function fileToken(value: string): string {
+  return value.toLowerCase().replace(/[^a-z0-9._-]/g, "_").replace(/_{2,}/g, "_")
+}
+
 function imageBelongsToColor(url: string, color: string): boolean {
   if (!color) return false
   const filename = url.split("?")[0].split("#")[0].split("/").pop() ?? ""
   const noExt = filename.replace(/\.[a-z0-9]+$/i, "")
-  const segments = noExt.toLowerCase().split("-")
-  return segments.includes(color.toLowerCase())
+  let decoded = noExt
+  try {
+    decoded = decodeURIComponent(noExt)
+  } catch {
+    // a stray "%" in a file name: match it as written
+  }
+  return `-${fileToken(decoded)}-`.includes(`-${fileToken(color)}-`)
 }
 
 function partitionImagesForVariant(
