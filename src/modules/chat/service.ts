@@ -3,6 +3,7 @@ import { ChannelAccount } from "./models/channel-account"
 import { Contact } from "./models/contact"
 import { Thread } from "./models/thread"
 import { Message } from "./models/message"
+import type { EmailMeta, StoredAttachment } from "./types"
 
 const MESSENGER_24H_MS = 24 * 60 * 60 * 1000
 
@@ -13,7 +14,7 @@ class ChatModuleService extends MedusaService({
   Message,
 }) {
   async findOrCreateContact(input: {
-    channel: "whatsapp" | "messenger" | "instagram"
+    channel: "whatsapp" | "messenger" | "instagram" | "email"
     external_id: string
     display_name?: string | null
     profile_pic_url?: string | null
@@ -371,6 +372,245 @@ class ChatModuleService extends MedusaService({
     }
 
     return { message, thread: updatedThread }
+  }
+
+  // ---------------------------------------------------------------------
+  // Email channel
+  // ---------------------------------------------------------------------
+
+  /**
+   * Find-or-create that survives a concurrent first insert: the unique
+   * indexes (contact channel+external_id, thread channel+contact_id) make the
+   * loser's create throw, so on any create error we re-read and only rethrow
+   * if the row still isn't there.
+   */
+  private async findOrCreateEmailThread(contactId: string): Promise<any> {
+    const find = async () => {
+      const [t] = await this.listThreads({ channel: "email", contact_id: contactId })
+      return t as any
+    }
+    const existing = await find()
+    if (existing) return existing
+    try {
+      return (await this.createThreads({
+        channel: "email",
+        contact_id: contactId,
+        status: "open",
+        unread_count: 0,
+      } as unknown as Parameters<this["createThreads"]>[0])) as any
+    } catch (err) {
+      const again = await find()
+      if (again) return again
+      throw err
+    }
+  }
+
+  private async findOrCreateEmailContact(address: string, name: string | null): Promise<any> {
+    const find = async () => {
+      const [c] = await this.listContacts({ channel: "email", external_id: address })
+      return c as any
+    }
+    let contact = await find()
+    if (!contact) {
+      try {
+        contact = (await this.createContacts({
+          channel: "email",
+          external_id: address,
+          display_name: name,
+          profile_pic_url: null,
+          link_status: "unknown",
+          last_seen_at: new Date(),
+          metadata: null,
+        } as unknown as Parameters<this["createContacts"]>[0])) as any
+      } catch (err) {
+        contact = await find()
+        if (!contact) throw err
+      }
+    }
+    if (name && contact.display_name !== name) {
+      contact = (await this.updateContacts({
+        id: contact.id,
+        display_name: name,
+        last_seen_at: new Date(),
+      } as unknown as Parameters<this["updateContacts"]>[0])) as any
+    }
+    return contact
+  }
+
+  async ingestInboundEmail(input: {
+    fromAddress: string
+    fromName: string | null
+    externalId: string
+    body: string
+    orderId: string | null
+    emailMeta: EmailMeta
+    attachments: StoredAttachment[] | null
+    receivedAt: Date
+  }): Promise<{ message: any; thread: any; contact: any; duplicate: boolean }> {
+    const existingDup = async () => {
+      const [dup] = await this.listMessages({ external_id: input.externalId })
+      if (!dup) return null
+      const [thread] = await this.listThreads({ id: dup.thread_id })
+      const [contact] = await this.listContacts({ id: thread.contact_id })
+      return { message: dup, thread, contact, duplicate: true }
+    }
+    const dup0 = await existingDup()
+    if (dup0) return dup0
+
+    const contact = await this.findOrCreateEmailContact(
+      input.fromAddress.trim().toLowerCase(),
+      input.fromName
+    )
+    const thread = await this.findOrCreateEmailThread(contact.id)
+
+    let message: any
+    try {
+      message = await this.createMessages({
+        thread_id: thread.id,
+        direction: "inbound",
+        external_id: input.externalId,
+        sender_kind: "customer",
+        body: input.body,
+        attachments: input.attachments && input.attachments.length ? input.attachments : null,
+        meta_status: "delivered",
+        order_id: input.orderId,
+        email_meta: input.emailMeta,
+        read_at: null,
+      } as unknown as Parameters<this["createMessages"]>[0])
+    } catch (err) {
+      // Same externalId inserted concurrently: the unique index rejected us.
+      const dup = await existingDup()
+      if (dup) return dup
+      throw err
+    }
+
+    await this.updateThreads({
+      id: thread.id,
+      last_message_at: input.receivedAt,
+      last_inbound_at: input.receivedAt,
+    } as unknown as Parameters<this["updateThreads"]>[0])
+    const updated = await this.recountThreadUnread(thread.id)
+    return { message, thread: updated, contact, duplicate: false }
+  }
+
+  async recordOutboundEmail(input: {
+    threadId: string
+    orderId: string | null
+    body: string
+    attachments: StoredAttachment[] | null
+    emailMeta: EmailMeta
+    externalId: string | null
+    status: "sent" | "failed"
+    error: string | null
+    senderUserId: string | null
+  }): Promise<{ message: any; thread: any }> {
+    const [thread] = await this.listThreads({ id: input.threadId })
+    if (!thread) throw new Error(`Thread not found: ${input.threadId}`)
+    const message = await this.createMessages({
+      thread_id: thread.id,
+      direction: "outbound",
+      external_id: input.externalId,
+      sender_kind: "staff",
+      sender_user_id: input.senderUserId,
+      body: input.body,
+      attachments: input.attachments && input.attachments.length ? input.attachments : null,
+      meta_status: input.status,
+      meta_error: input.status === "failed" ? input.error : null,
+      order_id: input.orderId,
+      email_meta: input.emailMeta,
+    } as unknown as Parameters<this["createMessages"]>[0])
+    let updatedThread: any = thread
+    if (input.status === "sent") {
+      updatedThread = await this.updateThreads({
+        id: thread.id,
+        last_message_at: new Date(),
+      } as unknown as Parameters<this["updateThreads"]>[0])
+    }
+    return { message, thread: updatedThread }
+  }
+
+  async listOrderEmails(
+    orderId: string
+  ): Promise<{ thread: any | null; contact: any | null; messages: any[] }> {
+    const messages = (await this.listMessages(
+      { order_id: orderId },
+      { order: { created_at: "ASC" } }
+    )) as any[]
+    if (!messages.length) return { thread: null, contact: null, messages: [] }
+    const newest = messages[messages.length - 1]
+    const [thread] = await this.listThreads({ id: newest.thread_id })
+    const [contact] = thread ? await this.listContacts({ id: thread.contact_id }) : [null]
+    return { thread: thread ?? null, contact: contact ?? null, messages }
+  }
+
+  async recountThreadUnread(threadId: string): Promise<any> {
+    const [, unread] = await this.listAndCountMessages(
+      { thread_id: threadId, direction: "inbound", read_at: null },
+      { take: 1 }
+    )
+    return await this.updateThreads({
+      id: threadId,
+      unread_count: unread,
+    } as unknown as Parameters<this["updateThreads"]>[0])
+  }
+
+  async markOrderEmailsRead(orderId: string): Promise<{ updated: number }> {
+    const unread = (await this.listMessages({
+      order_id: orderId,
+      direction: "inbound",
+      read_at: null,
+    })) as any[]
+    if (!unread.length) return { updated: 0 }
+    const now = new Date()
+    await this.updateMessages(
+      unread.map((m) => ({ id: m.id, read_at: now })) as unknown as Parameters<this["updateMessages"]>[0]
+    )
+    for (const threadId of new Set(unread.map((m) => m.thread_id as string))) {
+      await this.recountThreadUnread(threadId)
+    }
+    return { updated: unread.length }
+  }
+
+  async markThreadRead(threadId: string): Promise<any> {
+    const unread = (await this.listMessages({
+      thread_id: threadId,
+      direction: "inbound",
+      read_at: null,
+    })) as any[]
+    if (unread.length) {
+      const now = new Date()
+      await this.updateMessages(
+        unread.map((m) => ({ id: m.id, read_at: now })) as unknown as Parameters<this["updateMessages"]>[0]
+      )
+    }
+    return await this.recountThreadUnread(threadId)
+  }
+
+  async setMessageOrder(messageId: string, orderId: string | null): Promise<any> {
+    const [msg] = (await this.listMessages({ id: messageId })) as any[]
+    if (!msg) throw new Error(`Message not found: ${messageId}`)
+    const patch: Record<string, unknown> = { id: messageId, order_id: orderId }
+    if (msg.email_meta) patch.email_meta = { ...msg.email_meta, matched_by: "manual" }
+    return await this.updateMessages(patch as unknown as Parameters<this["updateMessages"]>[0])
+  }
+
+  async countUnreadByOrder(
+    orderIds: string[]
+  ): Promise<Record<string, { total: number; unread: number }>> {
+    const out: Record<string, { total: number; unread: number }> = {}
+    for (const id of orderIds) out[id] = { total: 0, unread: 0 }
+    if (!orderIds.length) return out
+    const rows = (await this.listMessages(
+      { order_id: orderIds },
+      { select: ["id", "order_id", "direction", "read_at"] }
+    )) as any[]
+    for (const r of rows) {
+      const c = out[r.order_id]
+      if (!c) continue
+      c.total += 1
+      if (r.direction === "inbound" && !r.read_at) c.unread += 1
+    }
+    return out
   }
 
   /**
