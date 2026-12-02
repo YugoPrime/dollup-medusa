@@ -71,6 +71,13 @@ export default defineMiddlewares({
       middlewares: [raw({ type: "*/*", limit: "1mb" })],
     },
     {
+      // Inbound customer email (Cloudflare Email Worker): raw RFC 822 bytes, up to 26 MB.
+      matcher: "/hooks/inbound-email",
+      methods: ["POST"],
+      bodyParser: false,
+      middlewares: [raw({ type: "*/*", limit: "26mb" })],
+    },
+    {
       // Render-service callback: HMAC over the raw body (same pattern as rapido).
       matcher: "/hooks/story-render",
       methods: ["POST"],
