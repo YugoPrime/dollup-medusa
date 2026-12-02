@@ -1,9 +1,15 @@
-import { MedusaService } from "@medusajs/framework/utils"
+import { InjectManager, MedusaContext, MedusaService } from "@medusajs/framework/utils"
+import type { Context } from "@medusajs/framework/types"
+import type { EntityManager } from "@medusajs/framework/mikro-orm/knex"
 import { ChannelAccount } from "./models/channel-account"
 import { Contact } from "./models/contact"
 import { Thread } from "./models/thread"
 import { Message } from "./models/message"
 import type { EmailMeta, StoredAttachment } from "./types"
+
+function activeManager(sharedContext?: Context<EntityManager>): EntityManager {
+  return (sharedContext!.transactionManager ?? sharedContext!.manager!) as EntityManager
+}
 
 const MESSENGER_24H_MS = 24 * 60 * 60 * 1000
 
@@ -382,7 +388,8 @@ class ChatModuleService extends MedusaService({
    * Find-or-create that survives a concurrent first insert: the unique
    * indexes (contact channel+external_id, thread channel+contact_id) make the
    * loser's create throw, so on any create error we re-read and only rethrow
-   * if the row still isn't there.
+   * if the row still isn't there. This relies on each service call running in
+   * its own transaction: a failed insert must not poison the re-read.
    */
   private async findOrCreateEmailThread(contactId: string): Promise<any> {
     const find = async () => {
@@ -476,6 +483,8 @@ class ChatModuleService extends MedusaService({
         order_id: input.orderId,
         email_meta: input.emailMeta,
         read_at: null,
+        // Conversation order = received order, not processing order.
+        created_at: input.receivedAt,
       } as unknown as Parameters<this["createMessages"]>[0])
     } catch (err) {
       // Same externalId inserted concurrently: the unique index rejected us.
@@ -484,11 +493,7 @@ class ChatModuleService extends MedusaService({
       throw err
     }
 
-    await this.updateThreads({
-      id: thread.id,
-      last_message_at: input.receivedAt,
-      last_inbound_at: input.receivedAt,
-    } as unknown as Parameters<this["updateThreads"]>[0])
+    await this.bumpThreadInbound(thread.id, input.receivedAt)
     const updated = await this.recountThreadUnread(thread.id)
     return { message, thread: updated, contact, duplicate: false }
   }
@@ -534,7 +539,7 @@ class ChatModuleService extends MedusaService({
   ): Promise<{ thread: any | null; contact: any | null; messages: any[] }> {
     const messages = (await this.listMessages(
       { order_id: orderId },
-      { order: { created_at: "ASC" } }
+      { order: { created_at: "ASC", id: "ASC" } }
     )) as any[]
     if (!messages.length) return { thread: null, contact: null, messages: [] }
     const newest = messages[messages.length - 1]
@@ -543,15 +548,46 @@ class ChatModuleService extends MedusaService({
     return { thread: thread ?? null, contact: contact ?? null, messages }
   }
 
-  async recountThreadUnread(threadId: string): Promise<any> {
-    const [, unread] = await this.listAndCountMessages(
-      { thread_id: threadId, direction: "inbound", read_at: null },
-      { take: 1 }
+  /**
+   * Forward-only: last_message_at / last_inbound_at never move backwards, so a
+   * late-processed older email can't rewind the thread. One atomic statement.
+   */
+  @InjectManager()
+  async bumpThreadInbound(
+    threadId: string,
+    at: Date,
+    @MedusaContext() sharedContext?: Context<EntityManager>
+  ): Promise<void> {
+    await activeManager(sharedContext).execute(
+      'update "chat_thread" set ' +
+        '"last_message_at" = greatest(coalesce("last_message_at", ?::timestamptz), ?::timestamptz), ' +
+        '"last_inbound_at" = greatest(coalesce("last_inbound_at", ?::timestamptz), ?::timestamptz), ' +
+        '"updated_at" = now() where "id" = ? and "deleted_at" is null',
+      [at, at, at, at, threadId]
     )
-    return await this.updateThreads({
-      id: threadId,
-      unread_count: unread,
-    } as unknown as Parameters<this["updateThreads"]>[0])
+  }
+
+  /**
+   * Atomic recount: unread_count is set from a subselect in ONE statement, so
+   * concurrent ingests / mark-read calls can't leave a stale value.
+   */
+  @InjectManager()
+  async recountThreadUnreadAtomic(
+    threadId: string,
+    @MedusaContext() sharedContext?: Context<EntityManager>
+  ): Promise<void> {
+    await activeManager(sharedContext).execute(
+      'update "chat_thread" set "unread_count" = (select count(*) from "chat_message" ' +
+        "where \"thread_id\" = ? and \"direction\" = 'inbound' and \"read_at\" is null and \"deleted_at\" is null), " +
+        '"updated_at" = now() where "id" = ? and "deleted_at" is null',
+      [threadId, threadId]
+    )
+  }
+
+  async recountThreadUnread(threadId: string): Promise<any> {
+    await this.recountThreadUnreadAtomic(threadId)
+    const [thread] = await this.listThreads({ id: threadId })
+    return thread
   }
 
   async markOrderEmailsRead(orderId: string): Promise<{ updated: number }> {

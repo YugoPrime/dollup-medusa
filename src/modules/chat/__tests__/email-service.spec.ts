@@ -86,6 +86,55 @@ moduleIntegrationTestRunner<ChatModuleService>({
         expect(t.unread_count).toBe(2)
       })
 
+      it("many parallel ingests to one existing thread keep unread_count equal to the message count", async () => {
+        const addr = "par@example.com"
+        const first = await ingest({ fromAddress: addr, externalId: "<par0@mail>" })
+        await Promise.all(
+          Array.from({ length: 8 }, (_, i) =>
+            ingest({ fromAddress: addr, externalId: `<par${i + 1}@mail>` })
+          )
+        )
+        const [t] = (await service.listThreads({ id: first.thread.id })) as any[]
+        expect(await service.listMessages({ thread_id: first.thread.id })).toHaveLength(9)
+        expect(t.unread_count).toBe(9)
+        // ingest racing with mark-read: invariant still holds afterwards
+        await Promise.all([
+          service.markOrderEmailsRead("order_A"),
+          ingest({ fromAddress: addr, externalId: "<par9@mail>" }),
+          ingest({ fromAddress: addr, externalId: "<par10@mail>" }),
+        ])
+        const msgs = (await service.listMessages({ thread_id: first.thread.id })) as any[]
+        const unread = msgs.filter((m) => m.direction === "inbound" && !m.read_at).length
+        const [t2] = (await service.listThreads({ id: first.thread.id })) as any[]
+        expect(t2.unread_count).toBe(unread)
+      })
+
+      it("thread last_* times only move forward (newer then older email)", async () => {
+        const addr = "fwd@example.com"
+        const newer = new Date("2026-12-03T12:00:00.000Z")
+        const older = new Date("2026-12-03T08:00:00.000Z")
+        await ingest({ fromAddress: addr, externalId: "<fwd1@mail>", receivedAt: newer })
+        const r = await ingest({ fromAddress: addr, externalId: "<fwd2@mail>", receivedAt: older })
+        expect(new Date(r.thread.last_message_at).toISOString()).toBe(newer.toISOString())
+        expect(new Date(r.thread.last_inbound_at).toISOString()).toBe(newer.toISOString())
+      })
+
+      it("listOrderEmails orders by received time even when ingested out of order", async () => {
+        const addr = "ooo@example.com"
+        await ingest({
+          fromAddress: addr, externalId: "<ooo1@mail>", orderId: "order_OOO", body: "late",
+          receivedAt: new Date("2026-12-03T12:00:00.000Z"),
+        })
+        await ingest({
+          fromAddress: addr, externalId: "<ooo2@mail>", orderId: "order_OOO", body: "early",
+          receivedAt: new Date("2026-12-03T08:00:00.000Z"),
+        })
+        const r = await service.listOrderEmails("order_OOO")
+        expect(r.messages.map((m: any) => m.body)).toEqual(["early", "late"])
+        expect(r.messages[0].created_at.toString()).toBeTruthy()
+        expect(new Date(r.messages[0].created_at).toISOString()).toBe("2026-12-03T08:00:00.000Z")
+      })
+
       it("markOrderEmailsRead sets read_at only on that order's inbound messages and recounts the thread", async () => {
         const addr = "mor@example.com"
         const a = await ingest({ fromAddress: addr, externalId: "<mor1@mail>", orderId: "order_X" })
