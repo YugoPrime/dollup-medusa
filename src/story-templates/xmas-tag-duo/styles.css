@@ -31,13 +31,19 @@
 .rule { display: block; width: 120px; height: 2px; margin: 20px auto; background: var(--xm-gold); }
 .tprice { font-family: "Playfair Display", serif; font-weight: 700; font-size: 68px; line-height: 1; color: var(--xm-coral-dk); }
 
-.pills { display: grid; margin-top: 18px; }
+/* one column exactly the tag's width: a wide pill can no longer stretch it and push every pill right */
+.pills { display: grid; grid-template-columns: minmax(0, 1fr); margin-top: 18px; }
 .pl { grid-area: 1 / 1; display: flex; flex-direction: column; align-items: center; gap: 8px; }
 .pl em { font-family: "Playfair Display", serif; font-style: italic; font-weight: 500; font-size: 32px; color: var(--xm-ink); }
 /* colour names arrive lowercase ("light brown"); "Back view" keeps its own case */
 .pl em::first-letter { text-transform: uppercase; }
 .pl em:empty { display: none; } /* a piece with no colour name: no empty line */
-.szl { background: var(--xm-ink); color: var(--xm-cream); font-weight: 700; font-size: 23px; letter-spacing: .06em; text-transform: uppercase; padding: 10px 20px; border-radius: 999px; white-space: nowrap; }
+.szl { background: var(--xm-ink); color: var(--xm-cream); font-weight: 700; font-size: 23px; letter-spacing: .06em; text-transform: uppercase; padding: 10px 20px; border-radius: 26px; white-space: normal; text-wrap: balance; max-width: 100%; }
+/* a long size list (S · M · L · XL · XXL) wraps inside the tag instead of being cut by its clip-path */
+/* the back pill reads "RED · S · M · L": the dot rides with the colour and the sizes stay together, so a
+ * pill that has to wrap breaks as "BLACK ·" / "S · M · L · XL · XXL", never with a line starting on "·" */
+.kc::after { content: "\00a0·"; }
+.kc, .ks { display: inline-block; }
 .pa { animation: fb-pa 8s linear both; }
 .pb { animation: fb-pb 8s linear both; }
 .pk { animation: fb-pk 8s linear both; }
