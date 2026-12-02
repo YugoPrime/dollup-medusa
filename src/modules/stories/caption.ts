@@ -1,3 +1,4 @@
+import { sortSizes } from "../../lib/feed-size-label"
 import type { ProductSnapshot } from "./snapshot"
 
 export const STOREFRONT_BASE_URL =
@@ -11,13 +12,11 @@ const MUR_FORMAT = new Intl.NumberFormat("en-US", { useGrouping: true })
  *   {name}                — product name
  *   {price}               — price_mur formatted with thousands separator
  *   {compare_at_price}    — compare_at_price_mur formatted, empty if null
- *   {sizes}               — deduped in-stock sizes joined by "/"
+ *   {sizes}               — deduped in-stock sizes, small → large, joined by "/"
  *   {link}                — storefront URL using snapshot.handle
  */
 export function renderCaption(template: string, snap: ProductSnapshot): string {
-  const sizes = Array.from(
-    new Set(snap.variants_in_stock.flatMap((v) => v.sizes)),
-  ).join("/")
+  const sizes = sortSizes(snap.variants_in_stock.flatMap((v) => v.sizes)).join("/")
   const compareAt =
     snap.compare_at_price_mur != null ? MUR_FORMAT.format(snap.compare_at_price_mur) : ""
   const replacements: Record<string, string> = {

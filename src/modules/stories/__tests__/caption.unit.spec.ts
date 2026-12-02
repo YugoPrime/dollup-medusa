@@ -31,6 +31,17 @@ describe("renderCaption", () => {
     expect(renderCaption(tpl, snap)).toBe("S/M")
   })
 
+  it("orders {sizes} small → large across colours", () => {
+    const outOfOrder: ProductSnapshot = {
+      ...snap,
+      variants_in_stock: [
+        { id: "v1", sku: null, color: "Green", color_code: null, sizes: ["XL", "M"], image_urls: [] },
+        { id: "v2", sku: null, color: "Yellow", color_code: null, sizes: ["L", "S"], image_urls: [] },
+      ],
+    }
+    expect(renderCaption("{sizes}", outOfOrder)).toBe("S/M/L/XL")
+  })
+
   it("renders {compare_at_price} as empty when null", () => {
     const tpl = "Was Rs {compare_at_price}, now Rs {price}"
     expect(renderCaption(tpl, snap)).toBe("Was Rs , now Rs 1,290")

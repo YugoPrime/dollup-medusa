@@ -1,3 +1,4 @@
+import { sortSizes } from "../../lib/feed-size-label"
 import { classifyImageKind } from "../stories/image-kind"
 import type { ProductSnapshot, SnapshotVariant } from "../stories/snapshot"
 import {
@@ -190,7 +191,7 @@ function collectSizes(snapshot: ProductSnapshot, maxChars: number): string {
     const single = `Size: ${only}`
     return single.length <= maxChars ? single : single.slice(0, maxChars - 1) + "…"
   }
-  const label = `Size: ${Array.from(seen).join(" · ")}`
+  const label = `Size: ${sortSizes(Array.from(seen)).join(" · ")}`
   return label.length <= maxChars ? label : label.slice(0, maxChars - 1) + "…"
 }
 
@@ -209,7 +210,9 @@ function sizesForVariant(variant: SnapshotVariant | undefined, maxChars: number)
     if (/^(one ?size|os|free ?size|f)$/i.test(only)) return "One size"
     return only.length <= maxChars ? only : only.slice(0, maxChars - 1) + "…"
   }
-  const label = sizes.join(" · ")
+  // Variants come back in the order they were saved (IS2483 printed
+  // "S · M · XL · XXL · L"), so order them small → large here.
+  const label = sortSizes(sizes).join(" · ")
   return label.length <= maxChars ? label : label.slice(0, maxChars - 1) + "…"
 }
 
