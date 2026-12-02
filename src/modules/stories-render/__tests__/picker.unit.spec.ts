@@ -337,6 +337,20 @@ describe("pickTemplate", () => {
     expect(picked.text_overrides.size).toBeUndefined()
   })
 
+  it("per-colour sizes print small → large, whatever order the variants were saved in (IS2483)", () => {
+    // Live IS2483 variant order on 2 Dec: Green S, M, XL, XXL … L; Yellow S, L, XL, XXL … M.
+    const s = snapshot({
+      variants_in_stock: [
+        color("green", ["front"], { sizes: ["S", "M", "XL", "XXL", "L"] }),
+        color("yellow", ["front"], { sizes: ["S", "L", "XL", "XXL", "M"] }),
+      ],
+      variant_in_stock_count: 2,
+    })
+    const picked = pickTemplate(s, 0)!
+    expect(picked.text_overrides.size_a).toBe("S · M · L · XL · XXL")
+    expect(picked.text_overrides.size_b).toBe("S · M · L · XL · XXL")
+  })
+
   it("2-color-no-back rotates the front pool (swipe-through when product-2colors-front is saturated)", () => {
     const s = snapshot({
       name: "Wrap Blouse",
@@ -465,6 +479,18 @@ describe("pickTemplate", () => {
     const picked = pickTemplate(s, 0)!
     expect(picked.template_slug).toBe("product-1color")
     expect(picked.text_overrides.size).toBe("Size: S · M · L")
+  })
+
+  it("product-1color size label prints small → large when variants were saved out of order", () => {
+    const s = snapshot({
+      variants_in_stock: [
+        color("pink", ["front", "back"], { sizes: ["XL", "S", "L", "M"] }),
+      ],
+      variant_in_stock_count: 1,
+    })
+    const picked = pickTemplate(s, 0)!
+    expect(picked.template_slug).toBe("product-1color")
+    expect(picked.text_overrides.size).toBe("Size: S · M · L · XL")
   })
 
   it("product-1color size collapses to 'One size' when product has no sized variants", () => {
