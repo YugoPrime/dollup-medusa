@@ -1,0 +1,78 @@
+/* xmas-tag · "Gift tag", one photo or two (spec:
+ * docs/superpowers/specs/2026-12-02-xmas-fullscreen-rotation-design.md): a
+ * collection30 dress, 1–25 Dec, that is not a two-colour dress with a back photo
+ * (that one gets xmas-tag-duo). The front and the second photo (the back, or
+ * colour B when there is no back photo) sit side by side like a carousel and
+ * slide left together. With no second photo the front stays for the whole
+ * story. Nothing covers the dress: name, price, sizes and the button are on a
+ * gift tag hanging from a coral satin ribbon at the right, which swings when the
+ * photos move. The advent line is a small cream label at the bottom left.
+ * Timeline (7 s): the swipe runs 3.3–4.0 s. */
+
+/* ---------- the photos ---------- */
+.track { position: absolute; z-index: 1; left: 0; top: 0; height: 1920px; display: flex; gap: 20px; animation: fb-track 7s linear both; }
+.slide { position: relative; flex: 0 0 1080px; height: 1920px; overflow: hidden; background: var(--xm-cream); }
+.slide img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 40%; display: block; animation: fb-zoom 7s ease-out both; }
+
+/* ---------- the hanging tag ---------- */
+.hang { position: absolute; z-index: 5; left: 736px; top: 0; width: 324px; height: 1000px; transform-origin: 162px 0; animation: fb-swing 3.6s ease-in-out infinite; }
+.kick { position: absolute; inset: 0; transform-origin: 162px 0; filter: drop-shadow(0 16px 22px rgba(60,20,10,.30));
+  animation: fb-kick 1.6s ease-out 3.45s both; }
+.drop { position: absolute; inset: 0; animation: fb-drop 1s cubic-bezier(.3,1.3,.5,1) .1s both; }
+
+.string { position: absolute; display: block; left: 156px; top: -10px; width: 12px; height: 300px; background: var(--xm-satin-v); }
+.tag { position: absolute; left: 0; top: 246px; width: 324px; padding: 84px 20px 0; text-align: center;
+  background: linear-gradient(175deg, #FFFDFC 0%, #FBF0EC 100%);
+  clip-path: polygon(22% 0, 78% 0, 100% 7%, 100% 100%, 0 100%, 0 7%); }
+.hole { position: absolute; left: 146px; top: 278px; width: 32px; height: 32px; border-radius: 50%; background: #EAD3CB; box-shadow: inset 0 0 0 5px var(--xm-gold); }
+.tbow { position: absolute; left: 12px; top: 150px; width: 300px; height: 200px; transform: scale(.42); transform-origin: 150px 100px; }
+
+.tk { font-family: "Playfair Display", serif; font-style: italic; font-weight: 500; font-size: 29px; color: var(--xm-coral-dk); }
+.tname { font-size: 40px; line-height: 1.08; text-wrap: balance; margin-top: 12px; }
+.rule { display: block; width: 120px; height: 2px; margin: 20px auto; background: var(--xm-gold); }
+.tprice { font-family: "Playfair Display", serif; font-weight: 700; font-size: 68px; line-height: 1; color: var(--xm-coral-dk); }
+
+.pills { display: grid; margin-top: 18px; }
+.pl { grid-area: 1 / 1; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.pl em { font-family: "Playfair Display", serif; font-style: italic; font-weight: 500; font-size: 32px; color: var(--xm-ink); }
+/* colour names arrive lowercase ("light brown"); "Back view" keeps its own case */
+.pl em::first-letter { text-transform: uppercase; }
+.pl em:empty { display: none; } /* a piece with no colour name: no empty line */
+.szl { background: var(--xm-ink); color: var(--xm-cream); font-weight: 700; font-size: 23px; letter-spacing: .06em; text-transform: uppercase; padding: 10px 20px; border-radius: 999px; white-space: nowrap; }
+.pa { animation: fb-pa 7s linear both; }
+.pb { animation: fb-pb 7s linear both; }
+
+.dots { display: flex; justify-content: center; gap: 9px; margin-top: 20px; }
+.d { display: block; width: 11px; height: 11px; border-radius: 99px; background: rgba(26,18,18,.22); }
+.d1 { animation: fb-dot1 7s linear both; }
+.d2 { animation: fb-dot2 7s linear both; }
+.tsku { margin-top: 12px; font-weight: 600; font-size: 22px; letter-spacing: .08em; color: var(--xm-muted); }
+.foot { margin: 22px -20px 0; padding: 22px 10px 24px; background: var(--xm-satin-h); color: #fff; font-weight: 700; font-size: 25px; line-height: 1.3; letter-spacing: .14em; text-transform: uppercase; }
+
+/* ---------- advent line ---------- */
+.advf { position: absolute; z-index: 5; left: 42px; bottom: 236px; max-width: 440px; padding: 14px 26px; border-radius: 26px;
+  background: rgba(253,248,247,.94); border: 2px solid var(--xm-gold); box-shadow: 0 8px 18px rgba(60,20,10,.16);
+  font-weight: 600; font-size: 25px; line-height: 1.32; color: var(--xm-ink-soft); animation: xm-rise .6s ease-out 1.1s both; }
+
+/* ---------- no second photo: the front stays for the whole story ---------- */
+.canvas:has(img[data-hf-image="second"]:not([src])) .track,
+.canvas:has(img[data-hf-image="second"]:not([src])) .kick { animation: none; }
+.canvas:has(img[data-hf-image="second"]:not([src])) .slide:nth-child(2),
+.canvas:has(img[data-hf-image="second"]:not([src])) .pb,
+.canvas:has(img[data-hf-image="second"]:not([src])) .dots { display: none; }
+.canvas:has(img[data-hf-image="second"]:not([src])) .pa { animation: none; opacity: 1; }
+
+/* ---------- keyframes ---------- */
+/* of 7 s: 3.3 s = 47.14 %, 3.7 s = 52.86 %, 4.0 s = 57.14 % */
+@keyframes fb-track {
+  0%, 47.14% { transform: translateX(0); animation-timing-function: cubic-bezier(.65,0,.35,1); }
+  57.14%, 100% { transform: translateX(-1100px); }
+}
+@keyframes fb-zoom { from { transform: scale(1.06); } to { transform: scale(1); } }
+@keyframes fb-swing { 0%, 100% { transform: rotate(-1.6deg); } 50% { transform: rotate(1.6deg); } }
+@keyframes fb-kick { 0% { transform: rotate(0); } 18% { transform: rotate(-6deg); } 42% { transform: rotate(3.5deg); } 66% { transform: rotate(-1.5deg); } 100% { transform: rotate(0); } }
+@keyframes fb-drop { from { transform: translateY(-760px); } to { transform: translateY(0); } }
+@keyframes fb-pa { 0%, 52.86% { opacity: 1; } 57.14%, 100% { opacity: 0; } }
+@keyframes fb-pb { 0%, 52.86% { opacity: 0; } 57.14%, 100% { opacity: 1; } }
+@keyframes fb-dot1 { 0%, 52.86% { width: 32px; background: var(--xm-coral-dk); } 57.14%, 100% { width: 11px; background: rgba(26,18,18,.22); } }
+@keyframes fb-dot2 { 0%, 52.86% { width: 11px; background: rgba(26,18,18,.22); } 57.14%, 100% { width: 32px; background: var(--xm-coral-dk); } }

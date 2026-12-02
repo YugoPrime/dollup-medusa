@@ -33,9 +33,10 @@
 
 .pills { display: grid; margin-top: 18px; }
 .pl { grid-area: 1 / 1; display: flex; flex-direction: column; align-items: center; gap: 8px; }
-.pl em { font-family: "Playfair Display", serif; font-style: italic; font-weight: 500; font-size: 32px; color: var(--xm-ink); text-transform: capitalize; }
+.pl em { font-family: "Playfair Display", serif; font-style: italic; font-weight: 500; font-size: 32px; color: var(--xm-ink); }
+/* colour names arrive lowercase ("light brown"); "Back view" keeps its own case */
+.pl em::first-letter { text-transform: uppercase; }
 .pl em:empty { display: none; } /* a piece with no colour name: no empty line */
-.pk em { text-transform: none; } /* the fixed words stay "Back view" */
 .szl { background: var(--xm-ink); color: var(--xm-cream); font-weight: 700; font-size: 23px; letter-spacing: .06em; text-transform: uppercase; padding: 10px 20px; border-radius: 999px; white-space: nowrap; }
 .pa { animation: fb-pa 8s linear both; }
 .pb { animation: fb-pb 8s linear both; }
