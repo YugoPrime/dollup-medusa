@@ -1,5 +1,5 @@
 import { sortSizes } from "../../lib/feed-size-label"
-import { classifyImageKind } from "../stories/image-kind"
+import { classifyImageKind, stripUploadCode, type ImageKind } from "../stories/image-kind"
 import type { ProductSnapshot, SnapshotVariant } from "../stories/snapshot"
 import {
   BEACH_ONE_ROTATION,
@@ -8,8 +8,7 @@ import {
   LIST_TWO_ROTATION,
   PARTY_ONE_ROTATION,
   PARTY_TWO_ROTATION,
-  XMAS_ONE_COLOR_ROTATION,
-  XMAS_TWO_COLOR_ROTATION,
+  type XmasLook,
   adventLineFor,
   beachKickerFor,
   beachLineFor,
@@ -18,6 +17,7 @@ import {
   isNaughtyPiece,
   isPartyPiece,
   partyLineFor,
+  xmasLooksFor,
 } from "./christmas"
 
 export type PickedRender = {
@@ -233,23 +233,31 @@ function sizesForVariant(variant: SnapshotVariant | undefined, maxChars: number)
 function pickFront(
   variant: SnapshotVariant | undefined,
   exclude: ReadonlySet<string> = EMPTY_SET,
+  kindOf: (url: string) => ImageKind = classifyImageKind,
 ): string | null {
   if (!variant || variant.image_urls.length === 0) return null
   for (const url of variant.image_urls) {
     if (exclude.has(url)) continue
-    if (classifyImageKind(url) === "front") return url
+    if (kindOf(url) === "front") return url
   }
   // Defensive fallback: Medusa thumbnail is usually image[0]. If it doesn't
   // match our convention but isn't a known role suffix, take it as the front
   // — unless it's already been claimed by another color slot.
   const first = variant.image_urls[0]
-  if (!exclude.has(first) && classifyImageKind(first) === "other") {
+  if (!exclude.has(first) && kindOf(first) === "other") {
     return first
   }
   return null
 }
 
 const EMPTY_SET: ReadonlySet<string> = new Set()
+
+/**
+ * A photo's role read past Medusa's upload code (`IS2494-red-b-01M8….jpg` →
+ * back). Only the Christmas dress picker uses it; every other pick still reads
+ * the raw name (see stripUploadCode for why).
+ */
+const kindPastUploadCode = (url: string): ImageKind => classifyImageKind(stripUploadCode(url))
 
 /**
  * Returns the clean "-b" back shot for the variant, or null. NEVER returns a
@@ -261,11 +269,12 @@ const EMPTY_SET: ReadonlySet<string> = new Set()
 function pickBack(
   variant: SnapshotVariant | undefined,
   exclude: ReadonlySet<string> = EMPTY_SET,
+  kindOf: (url: string) => ImageKind = classifyImageKind,
 ): string | null {
   if (!variant) return null
   for (const url of variant.image_urls) {
     if (exclude.has(url)) continue
-    if (classifyImageKind(url) === "back") return url
+    if (kindOf(url) === "back") return url
   }
   return null
 }
@@ -278,10 +287,11 @@ function pickBackFromAnyOther(
   colors: SnapshotVariant[],
   exceptIndex: number,
   exclude: ReadonlySet<string> = EMPTY_SET,
+  kindOf: (url: string) => ImageKind = classifyImageKind,
 ): string | null {
   for (let i = 0; i < colors.length; i++) {
     if (i === exceptIndex) continue
-    const back = pickBack(colors[i], exclude)
+    const back = pickBack(colors[i], exclude, kindOf)
     if (back) return back
   }
   return null
@@ -478,10 +488,28 @@ function buildTextOverrides(
       if (sku) out.sku = sku
       return out
     }
-    // Seasonal designs: Christmas dresses (xmas-bauble, xmas-two-gifts), lingerie
+    // Seasonal designs: Christmas dresses (the full-screen xmas-frame / -tag /
+    // -card looks since 2 Dec; xmas-bauble and xmas-two-gifts before), lingerie
     // (xmas-list), beachwear (beach-*) and party dresses (party-edit). pickTemplate
     // adds the date-dependent lines (advent_line; kicker + beach_line; party_line).
     // sku is always set: an empty code beats the template's IS0000 placeholder.
+    //
+    // The plain full-screen looks show photo 1 then photo 2. By default photo 2
+    // is the back of the same colour; pickXmasDress swaps in colour B's name
+    // and sizes when photo 2 is colour B.
+    case "xmas-frame":
+    case "xmas-tag":
+    case "xmas-card": {
+      const lead = snapshot.variants_in_stock[0]
+      out.product_name = productNameLabel(snapshot, 40)
+      out.price = price
+      out.color_a_label = colorLabel(lead, 18) ?? ""
+      out.size_a = sizesForVariant(lead, 22)
+      out.second_label = "Back view"
+      out.size_second = out.size_a
+      out.sku = sku ?? ""
+      return out
+    }
     case "xmas-bauble":
     case "xmas-bauble-cream":
     case "xmas-list":
@@ -496,6 +524,9 @@ function buildTextOverrides(
       out.sku = sku ?? ""
       return out
     }
+    case "xmas-frame-duo":
+    case "xmas-tag-duo":
+    case "xmas-card-duo":
     case "xmas-two-gifts":
     case "xmas-two-gifts-cream":
     case "xmas-list-duo":
@@ -558,7 +589,6 @@ function christmasTint(
 /** One seasonal family: its one-colour and two-colour tints, and whether its layouts show a back photo. */
 type SeasonalFamily = { one: readonly string[]; two: readonly string[]; withBack: boolean }
 
-const XMAS_DRESS: SeasonalFamily = { one: XMAS_ONE_COLOR_ROTATION, two: XMAS_TWO_COLOR_ROTATION, withBack: true }
 /** Lingerie shows front photos only: its back photos never go in this design (spec part 2, §5.3). */
 const NAUGHTY_LIST: SeasonalFamily = { one: LIST_ONE_ROTATION, two: LIST_TWO_ROTATION, withBack: false }
 const BEACH_DAY: SeasonalFamily = { one: BEACH_ONE_ROTATION, two: BEACH_TWO_ROTATION, withBack: true }
@@ -604,6 +634,102 @@ function pickSeasonal(
   }
 }
 
+/**
+ * The full-screen look for a Christmas dress: the look used least today, both
+ * of its versions counted, ties going to the earlier look in the day's order
+ * (xmasLooksFor). Without today's count map (the admin "Auto render" button),
+ * the slot's place in the day's order. A look whose needed version is at
+ * today's cap is skipped; null when all three are, and the dress falls
+ * through to the normal designs.
+ */
+function pickXmasLook(
+  kind: keyof XmasLook,
+  planDate: string,
+  slotIndex: number,
+  pickedSoFar: Map<string, number> | undefined,
+): string | null {
+  const looks = xmasLooksFor(planDate)
+  if (!pickedSoFar) return looks[slotIndex % looks.length][kind]
+  let best: XmasLook | null = null
+  let bestCount = Infinity
+  for (const look of looks) {
+    if (isSaturated(pickedSoFar, look[kind])) continue
+    const used = countOf(pickedSoFar, look.plain) + countOf(pickedSoFar, look.duo)
+    if (used < bestCount) {
+      best = look
+      bestCount = used
+    }
+  }
+  return best ? best[kind] : null
+}
+
+/**
+ * A Christmas dress, full screen (spec 2026-12-02): two named colours with
+ * distinct fronts and a back photo → the look's duo (colour A → colour B →
+ * back); two colours with no back → its plain version, colour A → colour B;
+ * otherwise the plain version, front → back, or the front alone when there is
+ * no back. Photos are read past Medusa's upload code, so the new batch's back
+ * photos are found. The back slide is labelled as the first colour, so when
+ * only the second colour has a back photo it leads (IS2462: the red back must
+ * not read "White"). Null when the lead colour has no front, or every look is
+ * at today's cap: the dress falls through to the normal designs. The caller
+ * adds advent_line.
+ */
+function pickXmasDress(
+  snapshot: ProductSnapshot,
+  slotIndex: number,
+  pickedSoFar: Map<string, number> | undefined,
+  planDate: string,
+): PickedRender | null {
+  const inStock = snapshot.variants_in_stock
+  const hasBack = (v: SnapshotVariant | undefined) => pickBack(v, EMPTY_SET, kindPastUploadCode) !== null
+  const s: ProductSnapshot =
+    inStock.length === 2 && !hasBack(inStock[0]) && hasBack(inStock[1])
+      ? { ...snapshot, variants_in_stock: [inStock[1], inStock[0]] }
+      : snapshot
+  const colors = s.variants_in_stock
+  const frontA = pickFront(colors[0], EMPTY_SET, kindPastUploadCode)
+  if (!frontA) return null
+
+  if (colors.length === 2 && colorLabel(colors[0], 18) && colorLabel(colors[1], 18)) {
+    const frontB = pickFront(colors[1], new Set([frontA]), kindPastUploadCode)
+    if (frontB) {
+      const used = new Set([frontA, frontB])
+      const back =
+        pickBack(colors[0], used, kindPastUploadCode) ?? pickBackFromAnyOther(colors, 0, used, kindPastUploadCode)
+      if (back) {
+        const slug = pickXmasLook("duo", planDate, slotIndex, pickedSoFar)
+        if (!slug) return null
+        return {
+          template_slug: slug,
+          slot_inputs: { front_a: frontA, front_b: frontB, back },
+          text_overrides: buildTextOverrides(slug, s),
+        }
+      }
+      const slug = pickXmasLook("plain", planDate, slotIndex, pickedSoFar)
+      if (!slug) return null
+      return {
+        template_slug: slug,
+        slot_inputs: { front: frontA, second: frontB },
+        text_overrides: {
+          ...buildTextOverrides(slug, s),
+          second_label: colorLabel(colors[1], 18) ?? "",
+          size_second: sizesForVariant(colors[1], 22),
+        },
+      }
+    }
+  }
+
+  const slug = pickXmasLook("plain", planDate, slotIndex, pickedSoFar)
+  if (!slug) return null
+  const back = pickBack(colors[0], new Set([frontA]), kindPastUploadCode)
+  return {
+    template_slug: slug,
+    slot_inputs: { front: frontA, ...(back ? { second: back } : {}) },
+    text_overrides: buildTextOverrides(slug, s),
+  }
+}
+
 /** How many Party Edit stories today's plan already holds, across both layouts and tints. */
 function partyCount(pickedSoFar: Map<string, number>): number {
   return [...PARTY_ONE_ROTATION, ...PARTY_TWO_ROTATION].reduce((n, slug) => n + countOf(pickedSoFar, slug), 0)
@@ -634,7 +760,7 @@ function pickSeasonalDesign(
     return p
   }
   const christmas = () =>
-    withLines(pickSeasonal(XMAS_DRESS, snapshot, leadFront, slotIndex, pickedSoFar), { advent_line: adventLineFor(planDate) })
+    withLines(pickXmasDress(snapshot, slotIndex, pickedSoFar, planDate), { advent_line: adventLineFor(planDate) })
   const partyEdit = () =>
     withLines(pickSeasonal(PARTY, snapshot, leadFront, slotIndex, pickedSoFar), { party_line: partyLineFor(planDate) })
 
@@ -671,12 +797,13 @@ function pickSeasonalDesign(
  *
  * Decision order:
  *   0. Seasonal designs (ctx.planDate, tag and category — see christmas.ts):
- *      Christmas dresses (xmas-bauble / xmas-two-gifts, 1–25 Dec), lingerie
- *      (xmas-list*, 1–25 Dec, front photos only), beachwear (beach-*, 1 Dec to
- *      28 Feb) and party dresses (party-edit*, tag `party`, from 1 Dec). On sale
- *      → "on-sale"; 1–2 colours → the family's layout (two tints, capped);
- *      3+ colours fall through. A dress that is both Christmas and party
- *      alternates. Runs ahead of the daily cutout guarantee.
+ *      Christmas dresses (full-screen xmas-frame / -tag / -card looks, rotating
+ *      by day, 1–25 Dec — see pickXmasDress), lingerie (xmas-list*, 1–25 Dec,
+ *      front photos only), beachwear (beach-*, 1 Dec to 28 Feb) and party
+ *      dresses (party-edit*, tag `party`, from 1 Dec). On sale → "on-sale";
+ *      1–2 colours → the family's layout (capped); 3+ colours fall through. A
+ *      dress that is both Christmas and party alternates. Runs ahead of the
+ *      daily cutout guarantee.
  *   1. compare_at_price set + above current price → "on-sale" (exempt from cap)
  *   2. 3+ colors with backs → "product-3colors" (exempt from cap — only
  *      template that can show 3 colors at once)

@@ -1,0 +1,69 @@
+{
+  "slug": "xmas-frame-duo",
+  "name": "Christmas · Full screen · Gold frame (2 colours)",
+  "category": "single-product-multi-image",
+  "duration_seconds": 8,
+  "wave": 0,
+  "slots": [
+    {
+      "id": "front_a",
+      "hint": "front",
+      "label": "Colour A front (first photo)",
+      "required": true
+    },
+    {
+      "id": "front_b",
+      "hint": "front",
+      "label": "Colour B front (second photo)",
+      "required": true
+    },
+    {
+      "id": "back",
+      "hint": "back",
+      "label": "Back view (third photo)",
+      "required": true
+    }
+  ],
+  "text_overrides": [
+    {
+      "id": "product_name",
+      "default": "Product Name",
+      "max_chars": 40
+    },
+    {
+      "id": "price",
+      "default": "Rs.0",
+      "max_chars": 12
+    },
+    {
+      "id": "color_a_label",
+      "default": "Red",
+      "max_chars": 18
+    },
+    {
+      "id": "color_b_label",
+      "default": "Black",
+      "max_chars": 18
+    },
+    {
+      "id": "size_a",
+      "default": "S · M · L",
+      "max_chars": 22
+    },
+    {
+      "id": "size_b",
+      "default": "S · M",
+      "max_chars": 22
+    },
+    {
+      "id": "sku",
+      "default": "IS0000",
+      "max_chars": 10
+    },
+    {
+      "id": "advent_line",
+      "default": "Advent door 5 is open today on dollupboutique.com",
+      "max_chars": 60
+    }
+  ]
+}

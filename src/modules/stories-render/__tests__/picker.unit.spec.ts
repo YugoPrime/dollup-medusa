@@ -1818,9 +1818,11 @@ describe("pickTemplate", () => {
 })
 
 describe("Christmas templates", () => {
+  // spec: docs/superpowers/specs/2026-12-02-xmas-fullscreen-rotation-design.md
   const DRESSES = "pcat_01KN5D9SQPS6KZE3V48DZNNZ5A"
-  const D = { planDate: "2026-12-03" }
+  const D = { planDate: "2026-12-01" } // day 1: the looks run frame, tag, card
   const XMAS = { tags: ["collection30"], category_ids: [DRESSES] }
+  const ADV1 = "Advent door 1 is open today on dollupboutique.com"
 
   function dress(variants: SnapshotVariant[], over: Partial<ProductSnapshot> = {}): ProductSnapshot {
     return snapshot({
@@ -1833,40 +1835,46 @@ describe("Christmas templates", () => {
     })
   }
   const oneColour = () => color("IS2474", ["front", "back"], { sku: "IS2474-S-G", sizes: ["S", "M", "L"], color: "green" })
+  const twoColour = (withBack = true) =>
+    dress([
+      color("red", withBack ? ["front", "back"] : ["front"], { sku: "IS2454-S-R", sizes: ["S", "M", "L"], color: "red" }),
+      color("lightbrown", ["front"], { sku: "IS2454-S-LB", sizes: ["S", "M"], color: "light brown" }),
+    ])
   const isXmas = (slug: string | undefined) => !!slug && slug.startsWith("xmas-")
+  const slugOf = (s: ProductSnapshot, slotIndex = 0, map?: Map<string, number>, ctx = D) =>
+    pickTemplate(s, slotIndex, map, ctx)!.template_slug
 
-  it("one colour with front + back → xmas-bauble with the back in the bauble and the advent line", () => {
+  it("one colour with front + back → the plain look, front then back, with the advent line", () => {
     const p = pickTemplate(dress([oneColour()]), 0, undefined, D)!
-    expect(p.template_slug).toBe("xmas-bauble")
-    expect(p.slot_inputs).toEqual({ front: "https://r2/IS2474.jpg", back: "https://r2/IS2474-b.jpg" })
+    expect(p.template_slug).toBe("xmas-frame")
+    expect(p.slot_inputs).toEqual({ front: "https://r2/IS2474.jpg", second: "https://r2/IS2474-b.jpg" })
     expect(p.text_overrides).toEqual({
       product_name: "Velvet Long-Sleeve Dress",
       price: "Rs.1100",
-      size: "Size: S · M · L",
+      color_a_label: "green",
+      size_a: "S · M · L",
+      second_label: "Back view",
+      size_second: "S · M · L",
       sku: "IS2474",
-      advent_line: "Advent door 3 is open today on dollupboutique.com",
+      advent_line: ADV1,
     })
   })
 
-  it("front only → xmas-bauble with no back key (the bauble is hidden)", () => {
+  it("front only → the plain look with no second photo (the front stays for the whole story)", () => {
     const p = pickTemplate(dress([color("IS2451", ["front"], { sku: "IS2451-M" })]), 0, undefined, D)!
-    expect(p.template_slug).toBe("xmas-bauble")
+    expect(p.template_slug).toBe("xmas-frame")
     expect(p.slot_inputs).toEqual({ front: "https://r2/IS2451.jpg" })
   })
 
-  it("two colours → xmas-two-gifts with each colour's own label and sizes", () => {
-    const s = dress([
-      color("red", ["front", "back"], { sku: "IS2454-S-R", sizes: ["S", "M", "L"], color: "red" }),
-      color("lightbrown", ["front"], { sku: "IS2454-S-LB", sizes: ["S", "M"], color: "light brown" }),
-    ])
-    const p = pickTemplate(s, 0, undefined, D)!
-    expect(p.template_slug).toBe("xmas-two-gifts")
+  it("two colours with a back → the duo: colour A, colour B, then the back", () => {
+    const p = pickTemplate(twoColour(), 0, undefined, D)!
+    expect(p.template_slug).toBe("xmas-frame-duo")
     expect(p.slot_inputs).toEqual({
       front_a: "https://r2/red.jpg",
       front_b: "https://r2/lightbrown.jpg",
       back: "https://r2/red-b.jpg",
     })
-    expect(p.text_overrides).toMatchObject({
+    expect(p.text_overrides).toEqual({
       product_name: "Velvet Long-Sleeve Dress",
       price: "Rs.1100",
       color_a_label: "red",
@@ -1874,30 +1882,105 @@ describe("Christmas templates", () => {
       size_a: "S · M · L",
       size_b: "S · M",
       sku: "IS2454",
-      advent_line: "Advent door 3 is open today on dollupboutique.com",
+      advent_line: ADV1,
     })
   })
 
-  it("two colours without colour names → xmas-bauble (never the template's placeholder colours)", () => {
+  it("two colours with no back → the plain look, colour A then colour B with its own name and sizes", () => {
+    const p = pickTemplate(twoColour(false), 0, undefined, D)!
+    expect(p.template_slug).toBe("xmas-frame")
+    expect(p.slot_inputs).toEqual({ front: "https://r2/red.jpg", second: "https://r2/lightbrown.jpg" })
+    expect(p.text_overrides).toMatchObject({
+      color_a_label: "red",
+      size_a: "S · M · L",
+      second_label: "light brown",
+      size_second: "S · M",
+    })
+  })
+
+  it("only colour B has a back photo → colour B leads, so the back slide shows the first colour (IS2462)", () => {
+    const s = dress([
+      color("white", ["front"], { sku: "IS2462-S-W", sizes: ["XS", "S", "M", "L"], color: "white" }),
+      color("red", ["front", "back"], { sku: "IS2462-S-R", sizes: ["XS", "S", "M"], color: "red" }),
+    ])
+    const p = pickTemplate(s, 0, undefined, D)!
+    expect(p.template_slug).toBe("xmas-frame-duo")
+    expect(p.slot_inputs).toEqual({ front_a: "https://r2/red.jpg", front_b: "https://r2/white.jpg", back: "https://r2/red-b.jpg" })
+    expect(p.text_overrides).toMatchObject({
+      color_a_label: "red",
+      color_b_label: "white",
+      size_a: "XS · S · M",
+      size_b: "XS · S · M · L",
+      sku: "IS2462",
+    })
+  })
+
+  it("no colour name → an empty colour label, never the template's placeholder", () => {
+    const p = pickTemplate(dress([{ ...color("IS2452", ["front", "back"]), color: null }]), 0, undefined, D)!
+    expect(p.template_slug).toBe("xmas-frame")
+    expect(p.text_overrides.color_a_label).toBe("")
+  })
+
+  it("two colours without colour names → the plain look on the first colour", () => {
     const s = dress([
       { ...color("a", ["front", "back"]), color: null },
       { ...color("b", ["front"]), color: null },
     ])
     const p = pickTemplate(s, 0, undefined, D)!
-    expect(p.template_slug).toBe("xmas-bauble")
+    expect(p.template_slug).toBe("xmas-frame")
+    expect(p.slot_inputs).toEqual({ front: "https://r2/a.jpg", second: "https://r2/a-b.jpg" })
   })
 
-  it("rotates the blush and cream tints and respects the daily cap", () => {
-    expect(pickTemplate(dress([oneColour()]), 0, new Map([["xmas-bauble", 1]]), D)!.template_slug).toBe("xmas-bauble-cream")
-    const twoColour = dress([color("red", ["front"], { color: "red" }), color("black", ["front"], { color: "black" })])
-    expect(pickTemplate(twoColour, 0, new Map([["xmas-two-gifts", 1]]), D)!.template_slug).toBe("xmas-two-gifts-cream")
-    const full = new Map([["xmas-bauble", 2], ["xmas-bauble-cream", 2]])
-    expect(isXmas(pickTemplate(dress([oneColour()]), 0, full, D)!.template_slug)).toBe(false)
+  it("reads photos past Medusa's upload code: the true front first, and the back is found", () => {
+    const CDN = "https://cdn.dollupboutique.com"
+    const red: SnapshotVariant = {
+      id: "red",
+      sku: "IS2494-M-R",
+      color: "red",
+      color_code: null,
+      sizes: ["M", "L", "XL"],
+      // the back listed first: the live photo sorter calls both of these a front
+      image_urls: [`${CDN}/IS2494-red-b-01M8CWZ9KTB4NZDPXJS4BWTHFH.jpg`, `${CDN}/IS2494-red-01M8CWZ93BZV1K7N1TQFT91AET.jpg`],
+    }
+    const white: SnapshotVariant = {
+      id: "white",
+      sku: "IS2494-S-W",
+      color: "white",
+      color_code: null,
+      sizes: ["S", "M"],
+      image_urls: [`${CDN}/IS2494-white-01M87JTY5TCT75153V2Q612N7H.jpg`],
+    }
+    const p = pickTemplate(dress([red, white]), 0, undefined, D)!
+    expect(p.template_slug).toBe("xmas-frame-duo")
+    expect(p.slot_inputs).toEqual({
+      front_a: `${CDN}/IS2494-red-01M8CWZ93BZV1K7N1TQFT91AET.jpg`,
+      front_b: `${CDN}/IS2494-white-01M87JTY5TCT75153V2Q612N7H.jpg`,
+      back: `${CDN}/IS2494-red-b-01M8CWZ9KTB4NZDPXJS4BWTHFH.jpg`,
+    })
   })
 
-  it("auto-render without a count map: slotIndex parity picks the tint", () => {
-    expect(pickTemplate(dress([oneColour()]), 0, undefined, D)!.template_slug).toBe("xmas-bauble")
-    expect(pickTemplate(dress([oneColour()]), 1, undefined, D)!.template_slug).toBe("xmas-bauble-cream")
+  it("rotates the looks within a day: the one used least today, both versions counted", () => {
+    expect(slugOf(dress([oneColour()]), 0, new Map())).toBe("xmas-frame")
+    expect(slugOf(dress([oneColour()]), 1, new Map([["xmas-frame", 1]]))).toBe("xmas-tag")
+    expect(slugOf(twoColour(), 1, new Map([["xmas-frame", 1]]))).toBe("xmas-tag-duo")
+    expect(slugOf(dress([oneColour()]), 2, new Map([["xmas-frame", 1], ["xmas-tag-duo", 1]]))).toBe("xmas-card")
+  })
+
+  it("moves the day's first look on each day", () => {
+    expect(slugOf(dress([oneColour()]), 0, new Map(), { planDate: "2026-12-02" })).toBe("xmas-tag")
+    expect(slugOf(dress([oneColour()]), 0, new Map(), { planDate: "2026-12-03" })).toBe("xmas-card")
+  })
+
+  it("auto-render without a count map: the slot's place in the day's order", () => {
+    expect([0, 1, 2, 3].map((i) => slugOf(dress([oneColour()]), i))).toEqual(["xmas-frame", "xmas-tag", "xmas-card", "xmas-frame"])
+  })
+
+  it("skips a look whose needed version is at today's cap, and falls through when all three are", () => {
+    // frame is used least overall, but its plain version is at the cap
+    const map = new Map([["xmas-frame", 2], ["xmas-tag", 1], ["xmas-tag-duo", 2], ["xmas-card", 1], ["xmas-card-duo", 2]])
+    expect(slugOf(dress([oneColour()]), 0, map)).toBe("xmas-tag")
+    const full = new Map([["xmas-frame", 2], ["xmas-tag", 2], ["xmas-card", 2]])
+    expect(isXmas(slugOf(dress([oneColour()]), 0, full))).toBe(false)
   })
 
   it("only from 1 to 25 December, and 25 Dec wishes a merry Christmas", () => {
@@ -1910,13 +1993,12 @@ describe("Christmas templates", () => {
   })
 
   it("needs both the collection30 tag and the Dresses category", () => {
-    expect(isXmas(pickTemplate(dress([oneColour()], { tags: ["collection28"] }), 0, undefined, D)!.template_slug)).toBe(false)
-    expect(isXmas(pickTemplate(dress([oneColour()], { category_ids: ["pcat_lingerie"] }), 0, undefined, D)!.template_slug)).toBe(false)
+    expect(isXmas(slugOf(dress([oneColour()], { tags: ["collection28"] })))).toBe(false)
+    expect(isXmas(slugOf(dress([oneColour()], { category_ids: ["pcat_lingerie"] })))).toBe(false)
   })
 
   it("on sale still wins", () => {
-    const p = pickTemplate(dress([oneColour()], { price_mur: 1100, compare_at_price_mur: 1500 }), 0, undefined, D)!
-    expect(p.template_slug).toBe("on-sale")
+    expect(slugOf(dress([oneColour()], { price_mur: 1100, compare_at_price_mur: 1500 }))).toBe("on-sale")
   })
 
   it("3 colours keep the normal three-colour templates", () => {
@@ -1925,17 +2007,17 @@ describe("Christmas templates", () => {
       color("black", ["front"], { color: "black" }),
       color("green", ["front"], { color: "green" }),
     ])
-    expect(["product-3colors", "color-mood-rail"]).toContain(pickTemplate(s, 0, undefined, D)!.template_slug)
+    expect(["product-3colors", "color-mood-rail"]).toContain(slugOf(s))
   })
 
   it("Christmas beats the daily cutout guarantee", () => {
     const s = dress([color("IS2474", ["front", "back", "cutout"], { sku: "IS2474-S" })])
-    expect(isXmas(pickTemplate(s, 0, new Map(), D)!.template_slug)).toBe(true)
+    expect(isXmas(slugOf(s, 0, new Map()))).toBe(true)
   })
 
   it("an old snapshot (no tags or category ids) keeps the normal designs and does not throw", () => {
     const old = snapshot({ name: "Old Dress", variants_in_stock: [oneColour()], variant_in_stock_count: 1 })
-    expect(isXmas(pickTemplate(old, 0, undefined, D)!.template_slug)).toBe(false)
+    expect(isXmas(slugOf(old))).toBe(false)
   })
 
   it("a long name is cut to 40 characters with an ellipsis", () => {
@@ -2088,7 +2170,7 @@ describe("Part 2 seasonal designs", () => {
   describe("Party Edit (dresses tagged party)", () => {
     const AFTER = { planDate: "2026-12-27" }
     const both = (v: SnapshotVariant[]) => party(v, { tags: ["collection30", "party"] })
-    const isXmasDress = (slug: string) => /^xmas-(bauble|two-gifts)/.test(slug)
+    const isXmasDress = (slug: string) => /^xmas-(frame|tag|card)/.test(slug)
 
     it("one colour → party-edit with the back photo; two colours → party-edit-duo", () => {
       const p = pickTemplate(party([one("IS2465")]), 0, undefined, AFTER)!

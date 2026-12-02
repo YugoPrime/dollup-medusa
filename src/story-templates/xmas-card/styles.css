@@ -1,0 +1,82 @@
+/* xmas-card · "Blush card", one photo or two (spec:
+ * docs/superpowers/specs/2026-12-02-xmas-fullscreen-rotation-design.md): a
+ * collection30 dress, 1–25 Dec, that is not a two-colour dress with a back photo
+ * (that one gets xmas-card-duo). The front fills the screen; the second photo
+ * (the back, or colour B when there is no back photo) peeks in from the right
+ * edge, then the photos slide across. With no second photo the front stays for
+ * the whole story. Gold dust drifts up. The words sit in a frosted blush card
+ * with a thin gold edge and a gold bow on its top edge; the button is black.
+ * Timeline (7 s): peek 2.7–3.0 s, swipe 3.3–4.0 s. */
+
+/* ---------- the photos ---------- */
+.track { position: absolute; z-index: 1; left: 0; top: 0; height: 1920px; display: flex; gap: 8px; animation: fc-track 7s linear both; }
+.slide { position: relative; flex: 0 0 1080px; height: 1920px; overflow: hidden; background: var(--xm-cream); }
+.slide img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 40%; display: block; animation: fc-zoom 7s ease-out both; }
+
+/* ---------- gold dust ---------- */
+.dust { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
+.dust i { position: absolute; display: block; left: var(--x); bottom: -24px; width: var(--sz); height: var(--sz); border-radius: 50%;
+  background: radial-gradient(circle, #FFF6D6 0%, #EDD18F 45%, rgba(212,168,83,0) 72%); opacity: 0;
+  animation: fc-rise var(--d) linear var(--dl) infinite; }
+
+/* ---------- the card ---------- */
+.card { position: absolute; z-index: 4; left: 44px; right: 44px; bottom: 224px; padding: 32px 40px 28px; border-radius: 44px;
+  background: rgba(250,236,232,.84); -webkit-backdrop-filter: blur(22px) saturate(1.1); backdrop-filter: blur(22px) saturate(1.1);
+  border: 2px solid rgba(212,168,83,.8); box-shadow: 0 22px 46px rgba(60,20,10,.24);
+  animation: fc-cardIn .8s cubic-bezier(.2,.8,.3,1) .2s both; }
+.row1 { display: flex; justify-content: space-between; align-items: center; }
+.kicker { font-family: "Playfair Display", serif; font-style: italic; font-weight: 500; font-size: 34px; color: var(--xm-coral-dk); }
+.cl { display: grid; justify-items: end; }
+.c { grid-area: 1 / 1; font-weight: 700; font-size: 24px; letter-spacing: .2em; text-transform: uppercase; color: var(--xm-ink-soft); white-space: nowrap; }
+.ca { animation: fc-a 7s linear both; }
+.cb { animation: fc-b 7s linear both; }
+.c:empty { display: none; } /* a piece with no colour name: no empty label */
+
+.cname { margin-top: 10px; font-size: 58px; line-height: 1.04; text-align: left; text-wrap: balance; }
+/* wraps, so a long size list pushes the code and dots to a second line instead of out of the card */
+.row3 { display: flex; flex-wrap: wrap; align-items: center; column-gap: 24px; row-gap: 10px; margin-top: 16px; }
+.sku { font-weight: 600; font-size: 23px; letter-spacing: .08em; color: var(--xm-muted); white-space: nowrap; }
+.price { font-family: "Playfair Display", serif; font-weight: 700; font-size: 76px; line-height: 1; color: var(--xm-coral-dk); }
+.sizes { display: grid; }
+.sz { grid-area: 1 / 1; justify-self: start; background: var(--xm-cream); border: 2px solid var(--xm-gold); color: var(--xm-ink); font-weight: 700; font-size: 26px; letter-spacing: .08em; text-transform: uppercase; padding: 12px 24px; border-radius: 999px; white-space: nowrap; }
+.sz b { font-weight: 600; opacity: .6; margin-right: 6px; }
+.sa { animation: fc-a 7s linear both; }
+.sb { animation: fc-b 7s linear both; }
+.dots { display: flex; gap: 10px; margin-left: auto; }
+.d { display: block; width: 13px; height: 13px; border-radius: 99px; background: rgba(26,18,18,.22); }
+.d1 { animation: fc-dot1 7s linear both; }
+.d2 { animation: fc-dot2 7s linear both; }
+
+.btn { margin-top: 20px; display: flex; align-items: center; justify-content: center; gap: 18px; background: var(--xm-ink); color: var(--xm-cream); border-radius: 999px; padding: 26px 30px; }
+.btn span { font-weight: 700; font-size: 30px; letter-spacing: .16em; text-transform: uppercase; }
+.btn .arr { display: block; width: 18px; height: 18px; border-top: 4px solid var(--xm-gold-lt); border-right: 4px solid var(--xm-gold-lt); transform: rotate(45deg); animation: fc-nudge 1.6s ease-in-out 1.5s infinite; }
+.advf { margin-top: 16px; text-align: center; font-weight: 600; font-size: 26px; letter-spacing: .04em; color: var(--xm-muted); }
+/* the bow is tied on the middle of the card's top edge; the pop-in runs on the
+ * inner bow so it never resets the wrapper's scale */
+.cbow { position: absolute; left: 346px; top: -90px; width: 300px; height: 200px; transform: scale(.5); transform-origin: 50% 50%; }
+.cbow .xm-bow { animation: xm-popIn .7s cubic-bezier(.3,1.4,.5,1) .8s both; }
+
+/* ---------- no second photo: the front stays for the whole story ---------- */
+.canvas:has(img[data-hf-image="second"]:not([src])) .track { animation: none; }
+.canvas:has(img[data-hf-image="second"]:not([src])) .slide:nth-child(2),
+.canvas:has(img[data-hf-image="second"]:not([src])) .cb,
+.canvas:has(img[data-hf-image="second"]:not([src])) .sb,
+.canvas:has(img[data-hf-image="second"]:not([src])) .dots { display: none; }
+.canvas:has(img[data-hf-image="second"]:not([src])) .ca,
+.canvas:has(img[data-hf-image="second"]:not([src])) .sa { animation: none; opacity: 1; }
+
+/* ---------- keyframes ---------- */
+/* of 7 s: 2.7 s = 38.57 %, 3.0 s = 42.86 %, 3.3 s = 47.14 %, 3.7 s = 52.86 %, 4.0 s = 57.14 % */
+@keyframes fc-track {
+  0%, 38.57% { transform: translateX(0); animation-timing-function: cubic-bezier(.3,0,.2,1); }
+  42.86%, 47.14% { transform: translateX(-120px); animation-timing-function: cubic-bezier(.65,0,.35,1); }
+  57.14%, 100% { transform: translateX(-1088px); }
+}
+@keyframes fc-zoom { from { transform: scale(1.06); } to { transform: scale(1); } }
+@keyframes fc-rise { 0% { transform: translate(0, 0); opacity: 0; } 12% { opacity: .95; } 80% { opacity: .75; } 100% { transform: translate(var(--sway), -1500px); opacity: 0; } }
+@keyframes fc-cardIn { from { opacity: 0; transform: translateY(60px); } to { opacity: 1; transform: none; } }
+@keyframes fc-nudge { 0%, 100% { transform: translateX(0) rotate(45deg); } 50% { transform: translateX(8px) rotate(45deg); } }
+@keyframes fc-a { 0%, 52.86% { opacity: 1; } 57.14%, 100% { opacity: 0; } }
+@keyframes fc-b { 0%, 52.86% { opacity: 0; } 57.14%, 100% { opacity: 1; } }
+@keyframes fc-dot1 { 0%, 52.86% { width: 40px; background: var(--xm-coral-dk); } 57.14%, 100% { width: 13px; background: rgba(26,18,18,.22); } }
+@keyframes fc-dot2 { 0%, 52.86% { width: 13px; background: rgba(26,18,18,.22); } 57.14%, 100% { width: 40px; background: var(--xm-coral-dk); } }

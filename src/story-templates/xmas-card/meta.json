@@ -1,0 +1,63 @@
+{
+  "slug": "xmas-card",
+  "name": "Christmas · Full screen · Blush card",
+  "category": "single-product-multi-image",
+  "duration_seconds": 7,
+  "wave": 0,
+  "slots": [
+    {
+      "id": "front",
+      "hint": "front",
+      "label": "Front (first photo)",
+      "required": true
+    },
+    {
+      "id": "second",
+      "hint": "back",
+      "label": "Back view, or colour B's front (second photo)",
+      "required": false
+    }
+  ],
+  "text_overrides": [
+    {
+      "id": "product_name",
+      "default": "Product Name",
+      "max_chars": 40
+    },
+    {
+      "id": "price",
+      "default": "Rs.0",
+      "max_chars": 12
+    },
+    {
+      "id": "color_a_label",
+      "default": "Red",
+      "max_chars": 18
+    },
+    {
+      "id": "size_a",
+      "default": "S · M · L",
+      "max_chars": 22
+    },
+    {
+      "id": "second_label",
+      "default": "Back view",
+      "max_chars": 18
+    },
+    {
+      "id": "size_second",
+      "default": "S · M · L",
+      "max_chars": 22
+    },
+    {
+      "id": "sku",
+      "default": "IS0000",
+      "max_chars": 10
+    },
+    {
+      "id": "advent_line",
+      "default": "Advent door 5 is open today on dollupboutique.com",
+      "max_chars": 60
+    }
+  ]
+}

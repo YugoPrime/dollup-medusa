@@ -1,7 +1,7 @@
 import { describe, expect, it } from "@jest/globals"
 
 import type { ProductSnapshot } from "../../stories/snapshot"
-import { CHRISTMAS_2026, adventLineFor, isChristmasDate, isChristmasPiece, planDateOf } from "../christmas"
+import { CHRISTMAS_2026, XMAS_LOOKS, adventLineFor, isChristmasDate, isChristmasPiece, planDateOf, xmasLooksFor } from "../christmas"
 
 const DRESSES = "pcat_01KN5D9SQPS6KZE3V48DZNNZ5A"
 
@@ -83,5 +83,29 @@ describe("isChristmasPiece", () => {
 
   it("is false outside the Christmas dates", () => {
     expect(isChristmasPiece(snap({ tags: ["collection30"], category_ids: [DRESSES] }), "2026-11-30")).toBe(false)
+  })
+})
+
+// spec: docs/superpowers/specs/2026-12-02-xmas-fullscreen-rotation-design.md
+describe("XMAS_LOOKS and xmasLooksFor", () => {
+  const plains = (planDate: string) => xmasLooksFor(planDate).map((look) => look.plain)
+
+  it("pairs each full-screen look's plain version with its duo", () => {
+    expect(XMAS_LOOKS).toEqual([
+      { plain: "xmas-frame", duo: "xmas-frame-duo" },
+      { plain: "xmas-tag", duo: "xmas-tag-duo" },
+      { plain: "xmas-card", duo: "xmas-card-duo" },
+    ])
+  })
+
+  it("moves the day's first look on by one each day of the month", () => {
+    expect(plains("2026-12-01")).toEqual(["xmas-frame", "xmas-tag", "xmas-card"])
+    expect(plains("2026-12-02")).toEqual(["xmas-tag", "xmas-card", "xmas-frame"])
+    expect(plains("2026-12-03")).toEqual(["xmas-card", "xmas-frame", "xmas-tag"])
+    expect(plains("2026-12-04")).toEqual(["xmas-frame", "xmas-tag", "xmas-card"])
+  })
+
+  it("keeps the plain order for an unreadable date", () => {
+    expect(plains("nope")).toEqual(["xmas-frame", "xmas-tag", "xmas-card"])
   })
 })

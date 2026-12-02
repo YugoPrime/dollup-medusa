@@ -1,4 +1,4 @@
-import { classifyImageKind } from "../image-kind"
+import { classifyImageKind, stripUploadCode } from "../image-kind"
 
 describe("classifyImageKind", () => {
   it("classifies bare ref as front", () => {
@@ -109,5 +109,43 @@ describe("classifyImageKind", () => {
       // refusing to use real shots in templates per the boutique policy.
       expect(classifyImageKind("https://cdn/IS2328-real.jpg")).toBe("real")
     })
+  })
+})
+
+// Medusa's file upload appends `-<26-character code>` to every file name
+// (`IS2494-red-b-01M8CWZ9KTB4NZDPXJS4BWTHFH.jpg`), which hides the role suffix.
+describe("stripUploadCode", () => {
+  const CDN = "https://cdn.dollupboutique.com"
+
+  it("drops the upload code from the file name", () => {
+    expect(stripUploadCode(`${CDN}/IS2494-red-b-01M8CWZ9KTB4NZDPXJS4BWTHFH.jpg`)).toBe(`${CDN}/IS2494-red-b.jpg`)
+    expect(stripUploadCode(`${CDN}/IS2451-01M87JN6TEH0WY0MXAR4VNQJGP.jpg`)).toBe(`${CDN}/IS2451.jpg`)
+  })
+
+  it("keeps the query string and the fragment", () => {
+    expect(stripUploadCode(`${CDN}/IS2494-red-01M8CWZ93BZV1K7N1TQFT91AET.jpg?v=2#x`)).toBe(`${CDN}/IS2494-red.jpg?v=2#x`)
+  })
+
+  it("leaves every other name unchanged", () => {
+    for (const url of [
+      "https://r2/IS2474-b.jpg",
+      "https://r2/IS2474.jpg",
+      "https://r2/IS1587-red.jpg?v=2",
+      `${CDN}/IS2494-red-01M8CWZ93BZV1K7N1TQFT91AE.jpg`, // 25 characters
+      `${CDN}/IS2494-red-01M8CWZ93BZV1K7N1TQFT91AEU.jpg`, // U is not in the code alphabet
+      `${CDN}/01M8CWZ93BZV1K7N1TQFT91AET.jpg`, // the code is the whole name
+    ]) {
+      expect(stripUploadCode(url)).toBe(url)
+    }
+  })
+
+  it("lets the role be read past the upload code", () => {
+    expect(classifyImageKind(stripUploadCode(`${CDN}/IS2494-red-b-01M8CWZ9KTB4NZDPXJS4BWTHFH.jpg`))).toBe("back")
+    expect(classifyImageKind(stripUploadCode(`${CDN}/IS2451-r-01M8AA617RVZ7A4XPE9PPTCX45.jpg`))).toBe("real")
+    expect(classifyImageKind(stripUploadCode(`${CDN}/IS2494-red-01M8CWZ93BZV1K7N1TQFT91AET.jpg`))).toBe("front")
+  })
+
+  it("classifyImageKind on its own still reads an upload code as a front (no global change)", () => {
+    expect(classifyImageKind(`${CDN}/IS2494-red-b-01M8CWZ9KTB4NZDPXJS4BWTHFH.jpg`)).toBe("front")
   })
 })

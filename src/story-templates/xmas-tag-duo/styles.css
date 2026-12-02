@@ -1,0 +1,80 @@
+/* xmas-tag-duo · "Gift tag", two colours (spec:
+ * docs/superpowers/specs/2026-12-02-xmas-fullscreen-rotation-design.md): a
+ * collection30 dress with two named colours and a back photo, 1–25 Dec. The
+ * photos sit side by side like a carousel and slide left together (a thin cream
+ * gap between them). Nothing covers the dress: name, price, sizes per colour and
+ * the button are on a gift tag hanging from a coral satin ribbon at the right,
+ * which swings when the photos move. The advent line is a small cream label at
+ * the bottom left. One-colour version: xmas-tag.
+ * Timeline (8 s): swipe 1 at 2.6–3.3 s, swipe 2 at 5.3–6.0 s. */
+
+/* ---------- the photos ---------- */
+.track { position: absolute; z-index: 1; left: 0; top: 0; height: 1920px; display: flex; gap: 20px; animation: fb-track 8s linear both; }
+.slide { position: relative; flex: 0 0 1080px; height: 1920px; overflow: hidden; background: var(--xm-cream); }
+.slide img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 40%; display: block; animation: fb-zoom 8s ease-out both; }
+
+/* ---------- the hanging tag ---------- */
+.hang { position: absolute; z-index: 5; left: 736px; top: 0; width: 324px; height: 1000px; transform-origin: 162px 0; animation: fb-swing 3.6s ease-in-out infinite; }
+.kick { position: absolute; inset: 0; transform-origin: 162px 0; filter: drop-shadow(0 16px 22px rgba(60,20,10,.30));
+  animation: fb-kick 1.6s ease-out 2.75s both, fb-kick 1.6s ease-out 5.45s forwards; }
+.drop { position: absolute; inset: 0; animation: fb-drop 1s cubic-bezier(.3,1.3,.5,1) .1s both; }
+
+.string { position: absolute; display: block; left: 156px; top: -10px; width: 12px; height: 300px; background: var(--xm-satin-v); }
+.tag { position: absolute; left: 0; top: 246px; width: 324px; padding: 84px 20px 0; text-align: center;
+  background: linear-gradient(175deg, #FFFDFC 0%, #FBF0EC 100%);
+  clip-path: polygon(22% 0, 78% 0, 100% 7%, 100% 100%, 0 100%, 0 7%); }
+.hole { position: absolute; left: 146px; top: 278px; width: 32px; height: 32px; border-radius: 50%; background: #EAD3CB; box-shadow: inset 0 0 0 5px var(--xm-gold); }
+.tbow { position: absolute; left: 12px; top: 150px; width: 300px; height: 200px; transform: scale(.42); transform-origin: 150px 100px; }
+
+.tk { font-family: "Playfair Display", serif; font-style: italic; font-weight: 500; font-size: 29px; color: var(--xm-coral-dk); }
+.tname { font-size: 40px; line-height: 1.08; text-wrap: balance; margin-top: 12px; }
+.rule { display: block; width: 120px; height: 2px; margin: 20px auto; background: var(--xm-gold); }
+.tprice { font-family: "Playfair Display", serif; font-weight: 700; font-size: 68px; line-height: 1; color: var(--xm-coral-dk); }
+
+/* one column exactly the tag's width: a wide pill can no longer stretch it and push every pill right */
+.pills { display: grid; grid-template-columns: minmax(0, 1fr); margin-top: 18px; }
+.pl { grid-area: 1 / 1; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.pl em { font-family: "Playfair Display", serif; font-style: italic; font-weight: 500; font-size: 32px; color: var(--xm-ink); }
+/* colour names arrive lowercase ("light brown"); "Back view" keeps its own case */
+.pl em::first-letter { text-transform: uppercase; }
+.pl em:empty { display: none; } /* a piece with no colour name: no empty line */
+.szl { background: var(--xm-ink); color: var(--xm-cream); font-weight: 700; font-size: 23px; letter-spacing: .06em; text-transform: uppercase; padding: 10px 20px; border-radius: 26px; white-space: normal; text-wrap: balance; max-width: 100%; }
+/* a long size list (S · M · L · XL · XXL) wraps inside the tag instead of being cut by its clip-path */
+/* the back pill reads "RED · S · M · L": the dot rides with the colour and the sizes stay together, so a
+ * pill that has to wrap breaks as "BLACK ·" / "S · M · L · XL · XXL", never with a line starting on "·" */
+.kc::after { content: "\00a0·"; }
+.kc, .ks { display: inline-block; }
+.pa { animation: fb-pa 8s linear both; }
+.pb { animation: fb-pb 8s linear both; }
+.pk { animation: fb-pk 8s linear both; }
+
+.dots { display: flex; justify-content: center; gap: 9px; margin-top: 20px; }
+.d { display: block; width: 11px; height: 11px; border-radius: 99px; background: rgba(26,18,18,.22); }
+.d1 { animation: fb-dot1 8s linear both; }
+.d2 { animation: fb-dot2 8s linear both; }
+.d3 { animation: fb-dot3 8s linear both; }
+.tsku { margin-top: 12px; font-weight: 600; font-size: 22px; letter-spacing: .08em; color: var(--xm-muted); }
+.foot { margin: 22px -20px 0; padding: 22px 10px 24px; background: var(--xm-satin-h); color: #fff; font-weight: 700; font-size: 25px; line-height: 1.3; letter-spacing: .14em; text-transform: uppercase; }
+
+/* ---------- advent line ---------- */
+.advf { position: absolute; z-index: 5; left: 42px; bottom: 236px; max-width: 440px; padding: 14px 26px; border-radius: 26px;
+  background: rgba(253,248,247,.94); border: 2px solid var(--xm-gold); box-shadow: 0 8px 18px rgba(60,20,10,.16);
+  font-weight: 600; font-size: 25px; line-height: 1.32; color: var(--xm-ink-soft); animation: xm-rise .6s ease-out 1.1s both; }
+
+/* ---------- keyframes ---------- */
+@keyframes fb-track {
+  0%, 32.5% { transform: translateX(0); animation-timing-function: cubic-bezier(.65,0,.35,1); }
+  41.25%, 66.25% { transform: translateX(-1100px); animation-timing-function: cubic-bezier(.65,0,.35,1); }
+  75%, 100% { transform: translateX(-2200px); }
+}
+@keyframes fb-zoom { from { transform: scale(1.06); } to { transform: scale(1); } }
+@keyframes fb-swing { 0%, 100% { transform: rotate(-1.6deg); } 50% { transform: rotate(1.6deg); } }
+@keyframes fb-kick { 0% { transform: rotate(0); } 18% { transform: rotate(-6deg); } 42% { transform: rotate(3.5deg); } 66% { transform: rotate(-1.5deg); } 100% { transform: rotate(0); } }
+@keyframes fb-drop { from { transform: translateY(-760px); } to { transform: translateY(0); } }
+/* 3.0 s = 37.5 %, 3.3 s = 41.25 %, 5.7 s = 71.25 %, 6.0 s = 75 % */
+@keyframes fb-pa { 0%, 37.5% { opacity: 1; } 41.25%, 100% { opacity: 0; } }
+@keyframes fb-pb { 0%, 37.5% { opacity: 0; } 41.25%, 71.25% { opacity: 1; } 75%, 100% { opacity: 0; } }
+@keyframes fb-pk { 0%, 71.25% { opacity: 0; } 75%, 100% { opacity: 1; } }
+@keyframes fb-dot1 { 0%, 37.5% { width: 32px; background: var(--xm-coral-dk); } 41.25%, 100% { width: 11px; background: rgba(26,18,18,.22); } }
+@keyframes fb-dot2 { 0%, 37.5% { width: 11px; background: rgba(26,18,18,.22); } 41.25%, 71.25% { width: 32px; background: var(--xm-coral-dk); } 75%, 100% { width: 11px; background: rgba(26,18,18,.22); } }
+@keyframes fb-dot3 { 0%, 71.25% { width: 11px; background: rgba(26,18,18,.22); } 75%, 100% { width: 32px; background: var(--xm-coral-dk); } }

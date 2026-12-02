@@ -38,6 +38,8 @@ describe("template-loader", () => {
     // 2026-05-31: diagonal-2color-wipe removed (off-brand).
     // 2026-11-20: Christmas 2026 — advent-* (pre-rendered advent stories) and
     // xmas-* (collection30 dresses, 1–25 Dec) added.
+    // 2026-12-02: full-screen Christmas dress looks (xmas-frame / -tag / -card,
+    // each with a -duo) added.
     const slugs = (await listTemplates(TEMPLATES_ROOT)).map((template) => template.slug)
     expect(slugs).toEqual([
       "advent-door",
@@ -98,10 +100,16 @@ describe("template-loader", () => {
       "swipe-through-2color",
       "xmas-bauble",
       "xmas-bauble-cream",
+      "xmas-card",
+      "xmas-card-duo",
+      "xmas-frame",
+      "xmas-frame-duo",
       "xmas-list",
       "xmas-list-blush",
       "xmas-list-duo",
       "xmas-list-duo-blush",
+      "xmas-tag",
+      "xmas-tag-duo",
       "xmas-two-gifts",
       "xmas-two-gifts-cream",
     ])
