@@ -94,3 +94,32 @@ export function classifyImageKind(url: string): ImageKind {
   if (/^\d+$/.test(last)) return "other"
   return "front"
 }
+
+// Medusa's file upload appends `-<26-character code>` (a ULID, Crockford
+// base32: no I, L, O or U) to every file name, so `IS2494-red-b.jpg` is stored
+// as `IS2494-red-b-01M8CWZ9KTB4NZDPXJS4BWTHFH.jpg`. classifyImageKind reads that
+// code as the role and calls every such photo a front. The Christmas dress
+// picker strips the code first (spec 2026-12-02-xmas-fullscreen-rotation);
+// every other caller still classifies the raw name, on purpose: reading the
+// new batch's back photos everywhere would also put lingerie backs into the
+// normal story designs, which is Rahvi's call.
+const UPLOAD_CODE = /^[0-9A-HJKMNP-TV-Z]{26}$/i
+
+/**
+ * Pure function. The URL with Medusa's upload code removed from the end of the
+ * file name; the path, extension, query and fragment are kept. Any other URL
+ * comes back unchanged.
+ */
+export function stripUploadCode(url: string): string {
+  const cut = url.search(/[?#]/)
+  const base = cut === -1 ? url : url.slice(0, cut)
+  const rest = cut === -1 ? "" : url.slice(cut)
+  const slash = base.lastIndexOf("/")
+  const name = base.slice(slash + 1)
+  const dot = name.lastIndexOf(".")
+  if (dot <= 0) return url
+  const stem = name.slice(0, dot)
+  const dash = stem.lastIndexOf("-")
+  if (dash <= 0 || !UPLOAD_CODE.test(stem.slice(dash + 1))) return url
+  return `${base.slice(0, slash + 1)}${stem.slice(0, dash)}${name.slice(dot)}${rest}`
+}
