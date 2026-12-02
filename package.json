@@ -47,6 +47,7 @@
     "google-auth-library": "^10.6.2",
     "hyperframes": "^0.6.6",
     "playwright": "^1.60.0",
+    "postal-mime": "4.2.1",
     "resend": "^6.12.2",
     "web-push": "3.6.7"
   },
