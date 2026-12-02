@@ -1,0 +1,80 @@
+/* xmas-card-duo · "Blush card", two colours (spec:
+ * docs/superpowers/specs/2026-12-02-xmas-fullscreen-rotation-design.md): a
+ * collection30 dress with two named colours and a back photo, 1–25 Dec. The
+ * photo fills the screen; before each swipe the next photo peeks in from the
+ * right edge, then the photos slide across. Gold dust drifts up. The words sit in
+ * a frosted blush card with a thin gold edge and a gold bow on its top edge; the
+ * button is black. One-colour version: xmas-card.
+ * Timeline (8 s): peek 2.0–2.3 s, swipe 2.6–3.3 s; peek 4.7–5.0 s, swipe 5.3–6.0 s. */
+
+/* ---------- the photos ---------- */
+.track { position: absolute; z-index: 1; left: 0; top: 0; height: 1920px; display: flex; gap: 8px; animation: fc-track 8s linear both; }
+.slide { position: relative; flex: 0 0 1080px; height: 1920px; overflow: hidden; background: var(--xm-cream); }
+.slide img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 40%; display: block; animation: fc-zoom 8s ease-out both; }
+
+/* ---------- gold dust ---------- */
+.dust { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
+.dust i { position: absolute; display: block; left: var(--x); bottom: -24px; width: var(--sz); height: var(--sz); border-radius: 50%;
+  background: radial-gradient(circle, #FFF6D6 0%, #EDD18F 45%, rgba(212,168,83,0) 72%); opacity: 0;
+  animation: fc-rise var(--d) linear var(--dl) infinite; }
+
+/* ---------- the card ---------- */
+.card { position: absolute; z-index: 4; left: 44px; right: 44px; bottom: 224px; padding: 32px 40px 28px; border-radius: 44px;
+  background: rgba(250,236,232,.84); -webkit-backdrop-filter: blur(22px) saturate(1.1); backdrop-filter: blur(22px) saturate(1.1);
+  border: 2px solid rgba(212,168,83,.8); box-shadow: 0 22px 46px rgba(60,20,10,.24);
+  animation: fc-cardIn .8s cubic-bezier(.2,.8,.3,1) .2s both; }
+.row1 { display: flex; justify-content: space-between; align-items: center; }
+.kicker { font-family: "Playfair Display", serif; font-style: italic; font-weight: 500; font-size: 34px; color: var(--xm-coral-dk); }
+.cl { display: grid; justify-items: end; }
+.c { grid-area: 1 / 1; font-weight: 700; font-size: 24px; letter-spacing: .2em; text-transform: uppercase; color: var(--xm-ink-soft); white-space: nowrap; }
+.ca { animation: fc-a1 8s linear both; }
+.cb { animation: fc-b 8s linear both; }
+.ck { animation: fc-k 8s linear both; }
+.c:empty { display: none; } /* a piece with no colour name: no empty label */
+
+.cname { margin-top: 10px; font-size: 58px; line-height: 1.04; text-align: left; text-wrap: balance; }
+/* wraps, so a long size list pushes the code and dots to a second line instead of out of the card */
+.row3 { display: flex; flex-wrap: wrap; align-items: center; column-gap: 24px; row-gap: 10px; margin-top: 16px; }
+.sku { font-weight: 600; font-size: 23px; letter-spacing: .08em; color: var(--xm-muted); white-space: nowrap; }
+.price { font-family: "Playfair Display", serif; font-weight: 700; font-size: 76px; line-height: 1; color: var(--xm-coral-dk); }
+.sizes { display: grid; }
+.sz { grid-area: 1 / 1; justify-self: start; background: var(--xm-cream); border: 2px solid var(--xm-gold); color: var(--xm-ink); font-weight: 700; font-size: 26px; letter-spacing: .08em; text-transform: uppercase; padding: 12px 24px; border-radius: 999px; white-space: nowrap; }
+.sz b { font-weight: 600; opacity: .6; margin-right: 6px; }
+.sa { animation: fc-a 8s linear both; }
+.sb { animation: fc-b 8s linear both; }
+.dots { display: flex; gap: 10px; margin-left: auto; }
+.d { display: block; width: 13px; height: 13px; border-radius: 99px; background: rgba(26,18,18,.22); }
+.d1 { animation: fc-dot1 8s linear both; }
+.d2 { animation: fc-dot2 8s linear both; }
+.d3 { animation: fc-dot3 8s linear both; }
+
+.btn { margin-top: 20px; display: flex; align-items: center; justify-content: center; gap: 18px; background: var(--xm-ink); color: var(--xm-cream); border-radius: 999px; padding: 26px 30px; }
+.btn span { font-weight: 700; font-size: 30px; letter-spacing: .16em; text-transform: uppercase; }
+.btn .arr { display: block; width: 18px; height: 18px; border-top: 4px solid var(--xm-gold-lt); border-right: 4px solid var(--xm-gold-lt); transform: rotate(45deg); animation: fc-nudge 1.6s ease-in-out 1.5s infinite; }
+.advf { margin-top: 16px; text-align: center; font-weight: 600; font-size: 26px; letter-spacing: .04em; color: var(--xm-muted); }
+/* the bow is tied on the middle of the card's top edge; the pop-in runs on the
+ * inner bow so it never resets the wrapper's scale */
+.cbow { position: absolute; left: 346px; top: -90px; width: 300px; height: 200px; transform: scale(.5); transform-origin: 50% 50%; }
+.cbow .xm-bow { animation: xm-popIn .7s cubic-bezier(.3,1.4,.5,1) .8s both; }
+
+/* ---------- keyframes ---------- */
+@keyframes fc-track {
+  0%, 25% { transform: translateX(0); animation-timing-function: cubic-bezier(.3,0,.2,1); }
+  28.75%, 32.5% { transform: translateX(-120px); animation-timing-function: cubic-bezier(.65,0,.35,1); }
+  41.25%, 58.75% { transform: translateX(-1088px); animation-timing-function: cubic-bezier(.3,0,.2,1); }
+  62.5%, 66.25% { transform: translateX(-1208px); animation-timing-function: cubic-bezier(.65,0,.35,1); }
+  75%, 100% { transform: translateX(-2176px); }
+}
+@keyframes fc-zoom { from { transform: scale(1.06); } to { transform: scale(1); } }
+@keyframes fc-rise { 0% { transform: translate(0, 0); opacity: 0; } 12% { opacity: .95; } 80% { opacity: .75; } 100% { transform: translate(var(--sway), -1500px); opacity: 0; } }
+@keyframes fc-cardIn { from { opacity: 0; transform: translateY(60px); } to { opacity: 1; transform: none; } }
+@keyframes fc-nudge { 0%, 100% { transform: translateX(0) rotate(45deg); } 50% { transform: translateX(8px) rotate(45deg); } }
+/* 3.0 s = 37.5 %, 3.3 s = 41.25 %, 5.7 s = 71.25 %, 6.0 s = 75 % */
+@keyframes fc-a { 0%, 37.5% { opacity: 1; } 41.25%, 71.25% { opacity: 0; } 75%, 100% { opacity: 1; } }
+@keyframes fc-b { 0%, 37.5% { opacity: 0; } 41.25%, 71.25% { opacity: 1; } 75%, 100% { opacity: 0; } }
+@keyframes fc-k { 0%, 71.25% { opacity: 0; } 75%, 100% { opacity: 1; } }
+/* the colour A label: first photo only (the back photo has its own label) */
+@keyframes fc-a1 { 0%, 37.5% { opacity: 1; } 41.25%, 100% { opacity: 0; } }
+@keyframes fc-dot1 { 0%, 37.5% { width: 40px; background: var(--xm-coral-dk); } 41.25%, 100% { width: 13px; background: rgba(26,18,18,.22); } }
+@keyframes fc-dot2 { 0%, 37.5% { width: 13px; background: rgba(26,18,18,.22); } 41.25%, 71.25% { width: 40px; background: var(--xm-coral-dk); } 75%, 100% { width: 13px; background: rgba(26,18,18,.22); } }
+@keyframes fc-dot3 { 0%, 71.25% { width: 13px; background: rgba(26,18,18,.22); } 75%, 100% { width: 40px; background: var(--xm-coral-dk); } }
