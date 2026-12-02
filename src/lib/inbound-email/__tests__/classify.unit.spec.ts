@@ -23,10 +23,40 @@ describe("classifySkip", () => {
     expect(classifySkip(p, "jane@example.com")).toBeNull()
   })
 
-  it("X-Auto-Response-Suppress -> auto_reply", async () => {
+  it("X-Auto-Response-Suppress alone (Exchange human mail) -> null", async () => {
     const p = await load("gmail-reply-en.eml")
     p.headers["x-auto-response-suppress"] = "All"
+    expect(classifySkip(p, "jane@example.com")).toBeNull()
+  })
+
+  it("Precedence: list -> null", async () => {
+    const p = await load("gmail-reply-en.eml")
+    p.headers["precedence"] = "list"
+    expect(classifySkip(p, "jane@example.com")).toBeNull()
+  })
+
+  it("X-Autoreply / X-Autorespond -> auto_reply", async () => {
+    const a = await load("gmail-reply-en.eml")
+    a.headers["x-autoreply"] = "yes"
+    expect(classifySkip(a, null)).toBe("auto_reply")
+    const b = await load("gmail-reply-en.eml")
+    b.headers["x-autorespond"] = "yes"
+    expect(classifySkip(b, null)).toBe("auto_reply")
+  })
+
+  it("Auto-Submitted with params and mixed case -> auto_reply; No; x -> null", async () => {
+    const p = await load("gmail-reply-en.eml")
+    p.headers["auto-submitted"] = "Auto-Generated; foo=bar"
     expect(classifySkip(p, null)).toBe("auto_reply")
+    p.headers["auto-submitted"] = "No ; foo=bar"
+    expect(classifySkip(p, null)).toBeNull()
+  })
+
+  it("any multipart/report, including a read receipt, -> bounce", async () => {
+    const p = await load("gmail-reply-en.eml")
+    p.headers["content-type"] =
+      "multipart/report; report-type=disposition-notification; boundary=x"
+    expect(classifySkip(p, "jane@example.com")).toBe("bounce")
   })
 
   it("bounce via MAILER-DAEMON envelope", async () => {

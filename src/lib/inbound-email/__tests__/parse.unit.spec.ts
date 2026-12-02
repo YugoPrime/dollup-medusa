@@ -58,6 +58,14 @@ describe("parseInboundEmail", () => {
     expect(p.text).toBe("Un\n\nDeux\ntrois\n\nQuatre")
   })
 
+  it("html text: collapses indentation, spaces table cells, drops noscript", async () => {
+    const html =
+      "<html><body>\n    <div>\n        Bonjour   a  tous\n    </div>\n    <noscript>enable js</noscript>\n    <table><tr><td>A</td><td>B</td></tr></table>\n</body></html>"
+    const raw = `From: a@b.com\r\nSubject: x\r\nContent-Type: text/html; charset=UTF-8\r\n\r\n${html}\r\n`
+    const p = await parseInboundEmail(new TextEncoder().encode(raw))
+    expect(p.text).toBe("Bonjour a tous\n\nA B")
+  })
+
   it("returns attachments with type and size", async () => {
     const p = await parseInboundEmail(fx("attachments.eml"))
     expect(p.attachments.map((a) => [a.filename, a.mimeType, a.size])).toEqual([

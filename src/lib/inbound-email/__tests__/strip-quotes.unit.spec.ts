@@ -24,6 +24,14 @@ describe("stripQuotedReply", () => {
     expect(stripQuotedReply("Ok\n---- original message ----\nold")).toBe("Ok")
   })
 
+  it("positive: separator with spaces inside the dashes needs \\s*", () => {
+    expect(stripQuotedReply("Ok\n----- Original Message -----\nold")).toBe("Ok")
+  })
+
+  it("positive: French attribution with no space before colon needs \\s?", () => {
+    expect(stripQuotedReply("Merci\nLe 30 nov. 2026, Doll Up <h@d.com> a écrit:\n> x")).toBe("Merci")
+  })
+
   it("does NOT cut a line that merely mentions Original Message", () => {
     const t = "Please see the Original Message below my note.\nStill my text"
     expect(stripQuotedReply(t)).toBe(t)

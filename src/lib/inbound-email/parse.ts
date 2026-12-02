@@ -53,8 +53,11 @@ const BLOCK_SINGLE = "div, li, tr"
 
 export function htmlToText(html: string): string {
   const $ = cheerio.load(html)
-  $("head, style, script, title").remove()
+  $("head, style, script, noscript, title").remove()
   $("br").replaceWith("\n")
+  $("td, th").each((_, el) => {
+    $(el).append(" ")
+  })
   $(BLOCK_DOUBLE).each((_, el) => {
     $(el).prepend("\n\n").append("\n\n")
   })
@@ -65,7 +68,9 @@ export function htmlToText(html: string): string {
     .text()
     .replace(/ /g, " ")
     .replace(/\r\n?/g, "\n")
-    .replace(/[ \t]+\n/g, "\n")
+    .split("\n")
+    .map((l) => l.replace(/[ \t]+/g, " ").trim())
+    .join("\n")
     .replace(/\n{3,}/g, "\n\n")
     .trim()
 }
