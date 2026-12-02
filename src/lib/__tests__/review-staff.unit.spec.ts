@@ -176,14 +176,16 @@ describe("buildQueue", () => {
   })
 
   it("kind: the request's kind wins once it exists (it is what the link does)", () => {
+    // Rahvi, 2 Dec 2026: dress + lingerie is a photo order now...
     const [fresh] = buildQueue([order({ items: [dress, pajamas] })], noCtx(), TODAY)
-    expect(fresh.kind).toBe("words")
+    expect(fresh.kind).toBe("photo")
+    // ...but a link already sent as words stays words until it is switched.
     const [asked] = buildQueue(
       [order({ items: [dress, pajamas] })],
-      { ...noCtx(), requests: [request({ kind: "photo" })] },
+      { ...noCtx(), requests: [request({ kind: "words" })] },
       TODAY,
     )
-    expect(asked.kind).toBe("photo")
+    expect(asked.kind).toBe("words")
   })
 
   it("website is true when metadata.cart_type is set", () => {

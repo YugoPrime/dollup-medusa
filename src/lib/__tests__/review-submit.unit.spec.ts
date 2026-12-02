@@ -225,6 +225,7 @@ describe("submitReview", () => {
     ["2 photos for one product", "photo", [dressA, dressB], { photos: [p("prod_a"), p("prod_a", key("order_1", "png"))] }, "Please add only one photo per item."],
     ["product not in the order", "photo", [dressA], { photos: [p("prod_zz")] }, "That item isn't in this order."],
     ["photo of an item that can't have one", "photo", [dressA, teddy], { photos: [p("prod_ad")] }, "This item can't have a photo."],
+    ["a lingerie photo on a mixed photo link", "photo", [dressA, pajamas], { photos: [p("prod_pj")] }, "This item can't have a photo."],
     ["photo_key outside the order prefix", "photo", [dressA], { photos: [p("prod_a", key("order_2"))] }, "A photo didn't upload properly. Please add it again."],
     ["photo_key with a path trick", "photo", [dressA], { photos: [p("prod_a", "reviews/order_1/../../newsletter/x.jpg")] }, "A photo didn't upload properly. Please add it again."],
     ["words of 14 characters after trimming", "photo", [dressA], { words: `   ${"a".repeat(14)}   ` }, "Please write at least 15 characters."],

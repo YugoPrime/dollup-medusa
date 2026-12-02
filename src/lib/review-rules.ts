@@ -22,7 +22,8 @@ export type ProductLike = {
 
 const PRIVATE_HANDLES = new Set(["intimates", "toys"])
 const WORDS_HANDLES = new Set(["lingerie", "pajamas", "essentials"])
-const RANK: Record<ReviewKind, number> = { photo: 0, words: 1, private: 2 }
+/** Order kind rank: private wins, then photo, then words (Rahvi, 2 Dec 2026). */
+const RANK: Record<ReviewKind, number> = { words: 0, photo: 1, private: 2 }
 
 /** null = order line with no product. */
 export function productKind(p: ProductLike | null): ReviewKind | null {
@@ -56,7 +57,11 @@ export function isAdminAutoLine(item: { title?: string | null; product_id?: stri
   return ADMIN_DELIVERY_LINE_RE.test(title) || ADMIN_AUTO_TITLES.has(title)
 }
 
-/** Most private line wins; an order with no products is "words". */
+/**
+ * A private line makes the whole order private. Otherwise one photo line makes
+ * it a photo order: lingerie / essentials lines in it still get no photo slot
+ * (photoAllowed is per product). No products at all = "words".
+ */
 export function orderKind(products: (ProductLike | null)[]): ReviewKind {
   let best: ReviewKind | null = null
   for (const p of products) {

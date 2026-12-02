@@ -51,9 +51,13 @@ describe("review rules", () => {
     expect(productKind({ ...dress, metadata: { unlisted: true } })).toBe("private")
     expect(productKind(null)).toBeNull()
   })
-  it("most private item decides the order kind", () => {
-    expect(orderKind([dress, pj])).toBe("words")
+  // Rahvi, 2 Dec 2026: lingerie + a dress = photo link (slots on the dress only).
+  it("private wins, then photo, then words", () => {
+    expect(orderKind([dress, pj])).toBe("photo")
+    expect(orderKind([pj, dress])).toBe("photo")
+    expect(orderKind([pj])).toBe("words")
     expect(orderKind([dress, ad, pj])).toBe("private")
+    expect(orderKind([pj, ad])).toBe("private")
     expect(orderKind([dress, null])).toBe("photo")
     expect(orderKind([null])).toBe("words")
   })
