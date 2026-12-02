@@ -131,6 +131,11 @@ describe("buildEmailItems (privacy)", () => {
     ])
   })
 
+  it("a photo order lists only the pieces she can photograph (never the lingerie)", () => {
+    const items = buildEmailItems(order([line("Satin Dress", dress), line("Lace Bra", lingerie)]), "photo")
+    expect(items).toEqual([{ title: "Satin Dress", thumbnail: "https://cdn/Satin Dress.jpg" }])
+  })
+
   it("a words order keeps its (non-private) product lines", () => {
     expect(buildEmailItems(order([line("Lace Bra", lingerie)]), "words")).toHaveLength(1)
   })

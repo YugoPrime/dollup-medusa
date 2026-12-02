@@ -58,8 +58,8 @@ export function selectEmailDue(rows: QueueRow[], today: string): QueueRow[] {
  * The product lines the email may show. A private order shows none. Otherwise
  * only real product lines (never custom ones, never the admin's Delivery /
  * Discount / Adjustment lines) whose own kind is not private; a line whose
- * product is gone can't be classified, so it is dropped too. Several sizes of
- * one product are one item.
+ * product is gone can't be classified, so it is dropped too. A photo order
+ * shows only its photo-kind pieces. Several sizes of one product are one item.
  */
 export function buildEmailItems(
   order: QueueOrder,
@@ -73,6 +73,8 @@ export function buildEmailItems(
     if (!line.product_id || !line.product) continue
     const k = productKind(line.product)
     if (k === null || k === "private") continue
+    // A photo email asks for photos: never list a lingerie / essentials piece in it.
+    if (kind === "photo" && k !== "photo") continue
     if (seen.has(line.product_id)) continue
     seen.add(line.product_id)
     items.push({ title: line.title, thumbnail: line.thumbnail ?? null })
