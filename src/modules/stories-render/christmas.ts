@@ -14,11 +14,36 @@ export const CHRISTMAS_2026 = {
   categoryId: "pcat_01KN5D9SQPS6KZE3V48DZNNZ5A",
 } as const
 
-/** Blush and cream tints of each layout; the picker takes the least used. */
-export const XMAS_ONE_COLOR_ROTATION = ["xmas-bauble", "xmas-bauble-cream"] as const
-export const XMAS_TWO_COLOR_ROTATION = ["xmas-two-gifts", "xmas-two-gifts-cream"] as const
+/**
+ * The three full-screen looks for a Christmas dress (spec:
+ * docs/superpowers/specs/2026-12-02-xmas-fullscreen-rotation-design.md; they
+ * replaced xmas-bauble / xmas-two-gifts on 2 Dec). Each look has a plain
+ * version (photo 1 → photo 2, or the front alone, 7 s) and a duo (colour A →
+ * colour B → back, 8 s). The picker rotates the look; the photos decide the
+ * version.
+ */
+export const XMAS_LOOKS = [
+  { plain: "xmas-frame", duo: "xmas-frame-duo" },
+  { plain: "xmas-tag", duo: "xmas-tag-duo" },
+  { plain: "xmas-card", duo: "xmas-card-duo" },
+] as const
+
+export type XmasLook = (typeof XMAS_LOOKS)[number]
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/
+
+/**
+ * The looks in the day's order: the first look moves on by one each day of the
+ * month (1 Dec frame, 2 Dec tag, 3 Dec card, 4 Dec frame…), so with about two
+ * dress stories a day all three show equally over a week. An unreadable date
+ * keeps the plain order.
+ */
+export function xmasLooksFor(planDate: string): XmasLook[] {
+  const day = ISO_DATE.test(planDate) ? Number(planDate.slice(8, 10)) : 1
+  const n = XMAS_LOOKS.length
+  const start = (((day - 1) % n) + n) % n
+  return [...XMAS_LOOKS.slice(start), ...XMAS_LOOKS.slice(0, start)]
+}
 
 /** True for a `YYYY-MM-DD` plan date from 1 to 25 December 2026 inclusive. */
 export function isChristmasDate(planDate?: string): boolean {
