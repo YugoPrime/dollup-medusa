@@ -9,10 +9,15 @@ export const POST = async (req: MedusaRequest, res: MedusaResponse) => {
     status?: "open" | "snoozed" | "closed"
   }
 
+  // Zeroing the count goes through markThreadRead so the email read state
+  // stays consistent; any other value keeps the old direct patch.
+  const markRead = unread_count === 0
   const patch: Record<string, any> = { id }
-  if (unread_count !== undefined) patch.unread_count = unread_count
+  if (unread_count !== undefined && !markRead) patch.unread_count = unread_count
   if (status !== undefined) patch.status = status
 
-  const updated = await chat.updateThreads(patch as any)
+  let updated: any = null
+  if (markRead) updated = await chat.markThreadRead(id)
+  if (Object.keys(patch).length > 1) updated = await chat.updateThreads(patch as any)
   res.json({ thread: updated })
 }
