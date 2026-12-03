@@ -5,7 +5,7 @@ import { Message } from "./message"
 export const Thread = model
   .define("chat_thread", {
     id: model.id({ prefix: "thr" }).primaryKey(),
-    channel: model.enum(["whatsapp", "messenger", "instagram"]),
+    channel: model.enum(["whatsapp", "messenger", "instagram", "email"]),
     contact: model.belongsTo(() => Contact),
     status: model.enum(["open", "snoozed", "closed"]).default("open"),
     last_message_at: model.dateTime().nullable(),

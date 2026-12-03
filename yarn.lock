@@ -16752,6 +16752,7 @@ __metadata:
     hyperframes: "npm:^0.6.6"
     jest: "npm:^29.7.0"
     playwright: "npm:^1.60.0"
+    postal-mime: "npm:4.2.1"
     prop-types: "npm:^15.8.1"
     react: "npm:^18.3.1"
     react-dom: "npm:^18.3.1"
@@ -18237,6 +18238,13 @@ __metadata:
   version: 2.7.4
   resolution: "postal-mime@npm:2.7.4"
   checksum: 10c0/836220ef876b8e3ae7236341a4fbff5b8bf6618952a1208966a4e3040c9f51c14572fa695b1863bd445e8d7894536d2eb4e5001f50795c3f7fbfe39c8946ba09
+  languageName: node
+  linkType: hard
+
+"postal-mime@npm:4.2.1":
+  version: 4.2.1
+  resolution: "postal-mime@npm:4.2.1"
+  checksum: 10c0/1e4cfaafb1d1bc5a3719dd1c83b1e3013cd41bba98af33f7a1b82a011075e51d95043ace06d517e5a2e78b932ec6d781f0f35853a47a8b17c1447ac20fff2ef9
   languageName: node
   linkType: hard
 

@@ -1,0 +1,37 @@
+Return-Path: <customer@example.com>
+Received: from mail-wr1-f41.google.com by mx.dollupboutique.com; Mon, 30 Nov 2026 10:40:00 +0000
+From: Sofia <sofia@example.com>
+To: hello@dollupboutique.com
+Subject: Re: Commande #1345 - photos
+Date: Mon, 30 Nov 2026 17:00:00 +0400
+Message-ID: <attach-1@example.com>
+MIME-Version: 1.0
+Content-Type: multipart/mixed; boundary="BOUNDARY-ATT"
+
+--BOUNDARY-ATT
+Content-Type: text/plain; charset=UTF-8
+
+Voici la photo et la facture.
+
+--BOUNDARY-ATT
+Content-Type: image/jpeg; name="photo.jpg"
+Content-Disposition: attachment; filename="photo.jpg"
+Content-Transfer-Encoding: base64
+
+SlBFR0RBVEEteHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4
+
+--BOUNDARY-ATT
+Content-Type: application/pdf; name="invoice.pdf"
+Content-Disposition: attachment; filename="invoice.pdf"
+Content-Transfer-Encoding: base64
+
+JVBERi0xLjQgeXl5eXl5eXl5eXl5eXl5eXl5eXl5eXl5eXl5eXl5eXl5eXl5eXl5eXl5eXl5eXl5eXl5eXl5eXl5eXl5eXl5eXl5eXl5eXl5eXl5eXl5eXl5eXl5eXl5eXl5
+
+--BOUNDARY-ATT
+Content-Type: application/zip; name="archive.zip"
+Content-Disposition: attachment; filename="archive.zip"
+Content-Transfer-Encoding: base64
+
+UEstWklQREFUQS16enp6enp6enp6enp6enp6enp6enp6enp6enp6enp6enp6enp6enp6
+
+--BOUNDARY-ATT--

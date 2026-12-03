@@ -2,7 +2,23 @@ import { defineMiddlewares } from "@medusajs/framework/http"
 import type { MedusaNextFunction, MedusaRequest, MedusaResponse } from "@medusajs/framework/http"
 import { raw } from "express"
 
+import { inboundSecretOk } from "../lib/inbound-email/hook-auth"
+
 import { REVIEW_RATE_LIMITS, reviewRateLimit } from "../lib/review-rate-limit"
+
+// Runs BEFORE raw() on /hooks/inbound-email so an unauthenticated caller can't
+// make the server buffer a 26 MB body. The route re-checks (defence in depth).
+export function inboundEmailAuth(
+  req: MedusaRequest,
+  res: MedusaResponse,
+  next: MedusaNextFunction,
+) {
+  if (!inboundSecretOk(req.headers["authorization"])) {
+    res.status(401).json({ error: "unauthorized" })
+    return
+  }
+  next()
+}
 
 // Bookmarklet runs in the user's tab on any shein.com host. Browser sends a
 // CORS preflight OPTIONS before the POST. /hooks/* gets no auto-CORS from
@@ -69,6 +85,13 @@ export default defineMiddlewares({
       methods: ["POST"],
       bodyParser: false,
       middlewares: [raw({ type: "*/*", limit: "1mb" })],
+    },
+    {
+      // Inbound customer email (Cloudflare Email Worker): raw RFC 822 bytes, up to 26 MB.
+      matcher: "/hooks/inbound-email",
+      methods: ["POST"],
+      bodyParser: false,
+      middlewares: [inboundEmailAuth, raw({ type: "*/*", limit: "26mb" })],
     },
     {
       // Render-service callback: HMAC over the raw body (same pattern as rapido).
