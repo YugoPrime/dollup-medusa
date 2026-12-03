@@ -25,6 +25,7 @@ describe("extractOrderNumber", () => {
 function fakeLookup(over: Partial<OrderLookup> = {}): OrderLookup {
   return {
     findOrderIdByEmailMessageIds: async () => null,
+    findOrderEmailById: async () => null,
     findOrderByDisplayId: async () => null,
     findRecentOrderByEmail: async () => null,
     hasAnyOrderByEmail: async () => false,
@@ -51,6 +52,7 @@ describe("matchOrder", () => {
 
   it("flags a different sender", async () => {
     const lookup = fakeLookup({
+      hasAnyOrderByEmail: async () => true,
       findOrderByDisplayId: async () => ({ id: "order_1", email: "other@example.com" }),
     })
     const r = await matchOrder(lookup, { ...base, subject: "Order #1333" })
@@ -68,6 +70,69 @@ describe("matchOrder", () => {
     })
     expect(r).toEqual({ kind: "order", orderId: "order_A", by: "thread", differentSender: false })
     expect(seen).toEqual([["<a@x>", "<r@x>"]])
+  })
+
+  it("rule 0 (thread): same sender is not flagged", async () => {
+    const lookup = fakeLookup({
+      findOrderIdByEmailMessageIds: async () => "order_A",
+      findOrderEmailById: async () => "Jane@Example.com",
+    })
+    expect(await matchOrder(lookup, { ...base, inReplyTo: "<a@x>" })).toEqual({
+      kind: "order", orderId: "order_A", by: "thread", differentSender: false,
+    })
+  })
+
+  it("rule 0 (thread): a different sender is flagged", async () => {
+    const lookup = fakeLookup({
+      findOrderIdByEmailMessageIds: async () => "order_A",
+      findOrderEmailById: async () => "owner@example.com",
+    })
+    expect(await matchOrder(lookup, { ...base, inReplyTo: "<a@x>" })).toEqual({
+      kind: "order", orderId: "order_A", by: "thread", differentSender: true,
+    })
+  })
+
+  it("rule 0 (thread): an order without an email is not flagged", async () => {
+    const lookup = fakeLookup({
+      findOrderIdByEmailMessageIds: async () => "order_A",
+      findOrderEmailById: async () => null,
+    })
+    expect(await matchOrder(lookup, { ...base, inReplyTo: "<a@x>" })).toMatchObject({
+      by: "thread", differentSender: false,
+    })
+  })
+
+  describe("rule 1 for strangers", () => {
+    const subjectLookup = (over: Partial<OrderLookup> = {}) =>
+      fakeLookup({
+        findOrderByDisplayId: async () => ({ id: "order_1", email: "owner@example.com" }),
+        ...over,
+      })
+
+    it("stranger, no reply prefix -> unknown", async () => {
+      expect(await matchOrder(subjectLookup(), { ...base, subject: "Invoice #1333" })).toEqual({
+        kind: "unknown",
+      })
+    })
+
+    it("stranger, reply prefix -> order, different sender", async () => {
+      expect(await matchOrder(subjectLookup(), { ...base, subject: "Re: Order #1333 shipped" })).toEqual({
+        kind: "order", orderId: "order_1", by: "subject", differentSender: true,
+      })
+    })
+
+    it("stranger, French Outlook 'RE :' prefix -> order", async () => {
+      expect(await matchOrder(subjectLookup(), { ...base, subject: "RE : Commande #1333" })).toMatchObject({
+        kind: "order", by: "subject", differentSender: true,
+      })
+    })
+
+    it("known customer with a different order, no Re -> still matches, flagged", async () => {
+      const lookup = subjectLookup({ hasAnyOrderByEmail: async () => true })
+      expect(await matchOrder(lookup, { ...base, subject: "Order #1333" })).toEqual({
+        kind: "order", orderId: "order_1", by: "subject", differentSender: true,
+      })
+    })
   })
 
   it("falls through when thread ids match no order", async () => {

@@ -28,8 +28,10 @@ export async function postToBackend(env, raw, envelope, fetchImpl) {
   }
 }
 
+// 404 never comes from the hook itself, only from infrastructure (a rollback image
+// without the route, a proxy mid-deploy), so a retry fixes it.
 function isRetryable(status) {
-  return status === 0 || status === 401 || status === 429 || status >= 500
+  return status === 0 || status === 401 || status === 404 || status === 429 || status >= 500
 }
 
 export async function handleEmail(message, env, deps) {

@@ -562,6 +562,7 @@ class ChatModuleService extends MedusaService({
       'update "chat_thread" set ' +
         '"last_message_at" = greatest(coalesce("last_message_at", ?::timestamptz), ?::timestamptz), ' +
         '"last_inbound_at" = greatest(coalesce("last_inbound_at", ?::timestamptz), ?::timestamptz), ' +
+        "\"status\" = 'open', " +
         '"updated_at" = now() where "id" = ? and "deleted_at" is null',
       [at, at, at, at, threadId]
     )

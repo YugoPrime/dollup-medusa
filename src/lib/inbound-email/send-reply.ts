@@ -46,7 +46,7 @@ export function buildReplyEmail(input: {
 } {
   const rawSubject = cleanSubject(input.lastInbound?.subject)
   const subject = rawSubject
-    ? /^re:/i.test(rawSubject)
+    ? /^\s*re\s*:/i.test(rawSubject)
       ? rawSubject
       : `Re: ${rawSubject}`
     : `Re: ${SIGN_OFF}`

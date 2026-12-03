@@ -1,9 +1,9 @@
-import { timingSafeEqual } from "node:crypto"
 import type { MedusaRequest, MedusaResponse } from "@medusajs/framework/http"
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 
 import { CHAT_MODULE } from "../../../modules/chat"
 import type ChatModuleService from "../../../modules/chat/service"
+import { inboundSecretOk } from "../../../lib/inbound-email/hook-auth"
 import { buildEmailAlert } from "../../../lib/inbound-email/alert"
 import { processInboundEmail, type IngestDeps } from "../../../lib/inbound-email/ingest"
 import { linkContactToCustomer } from "../../../lib/inbound-email/link-customer"
@@ -20,21 +20,9 @@ const header = (req: MedusaRequest, name: string): string | null => {
   return typeof s === "string" && s.trim() ? s.trim() : null
 }
 
-function secretOk(req: MedusaRequest): boolean {
-  const secret = process.env.INBOUND_EMAIL_SECRET
-  if (!secret) return false
-  const auth = req.headers["authorization"]
-  const value = Array.isArray(auth) ? auth[0] : auth
-  if (typeof value !== "string" || !value.startsWith("Bearer ")) return false
-  const given = Buffer.from(value.slice("Bearer ".length))
-  const expected = Buffer.from(secret)
-  if (given.length !== expected.length) return false
-  return timingSafeEqual(given, expected)
-}
-
 export const POST = async (req: MedusaRequest, res: MedusaResponse) => {
   const logger = req.scope.resolve("logger") as Logger
-  if (!secretOk(req)) {
+  if (!inboundSecretOk(req.headers["authorization"])) {
     res.status(401).json({ error: "unauthorized" })
     return
   }
@@ -75,7 +63,11 @@ export const POST = async (req: MedusaRequest, res: MedusaResponse) => {
         email,
       ),
     async alert(a) {
-      await sendTelegram(buildEmailAlert({ ...a, adminOrigin }))
+      const r = await sendTelegram(buildEmailAlert({ ...a, adminOrigin }))
+      if (!r.ok && !("skipped" in r)) {
+        // status/message only, never the alert text (customer name + preview)
+        logger.warn(`inbound-email: telegram alert failed (${r.status}): ${r.message}`)
+      }
     },
   }
 

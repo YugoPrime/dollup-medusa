@@ -3,6 +3,7 @@ import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 import { CHAT_MODULE } from "../../modules/chat"
 
 const RECENT_ORDER_DAYS = 60
+const REPLY_PREFIX = /^\s*re\s*:/i
 const DAY_MS = 24 * 60 * 60 * 1000
 
 export function extractOrderNumber(subject: string | null): number | null {
@@ -13,6 +14,7 @@ export function extractOrderNumber(subject: string | null): number | null {
 
 export type OrderLookup = {
   findOrderIdByEmailMessageIds(ids: string[]): Promise<string | null>
+  findOrderEmailById(orderId: string): Promise<string | null>
   findOrderByDisplayId(n: number): Promise<{ id: string; email: string | null } | null>
   findRecentOrderByEmail(email: string, days: number): Promise<{ id: string } | null>
   hasAnyOrderByEmail(email: string): Promise<boolean>
@@ -48,18 +50,28 @@ export async function matchOrder(
   ]
   if (ids.length > 0) {
     const orderId = await lookup.findOrderIdByEmailMessageIds(ids)
-    if (orderId) return { kind: "order", orderId, by: "thread", differentSender: false }
+    if (orderId) {
+      const orderEmail = await lookup.findOrderEmailById(orderId)
+      return {
+        kind: "order",
+        orderId,
+        by: "thread",
+        differentSender: !!orderEmail && orderEmail.toLowerCase() !== from,
+      }
+    }
   }
 
   const n = extractOrderNumber(input.subject)
   if (n !== null) {
     const order = await lookup.findOrderByDisplayId(n)
     if (order) {
-      return {
-        kind: "order",
-        orderId: order.id,
-        by: "subject",
-        differentSender: (order.email ?? "").toLowerCase() !== from,
+      const differentSender = (order.email ?? "").toLowerCase() !== from
+      // A stranger (no orders at all) must be replying ("Re:"): a bare "#1234"
+      // in a supplier mail ("Invoice #1234") must not land on a customer order.
+      const stranger =
+        differentSender && !(await lookup.hasAnyOrderByEmail(from))
+      if (!stranger || REPLY_PREFIX.test(input.subject ?? "")) {
+        return { kind: "order", orderId: order.id, by: "subject", differentSender }
       }
     }
   }
@@ -99,6 +111,16 @@ export function createOrderLookup(
         .filter((m) => !!m.order_id)
         .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
       return withOrder[0]?.order_id ?? null
+    },
+
+    async findOrderEmailById(orderId) {
+      const { data } = await query().graph({
+        entity: "order",
+        fields: ["id", "email"],
+        filters: { id: orderId },
+        pagination: { take: 1 },
+      })
+      return (data as OrderRow[])[0]?.email ?? null
     },
 
     async findOrderByDisplayId(n) {

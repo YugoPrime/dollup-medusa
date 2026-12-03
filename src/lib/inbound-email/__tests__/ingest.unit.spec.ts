@@ -28,6 +28,7 @@ function setup(opts: {
   const log = jest.fn()
   const lookup: OrderLookup = {
     findOrderIdByEmailMessageIds: async () => null,
+    findOrderEmailById: async () => null,
     findOrderByDisplayId: async () => null,
     findRecentOrderByEmail: async () => null,
     hasAnyOrderByEmail: async () => false,
@@ -213,6 +214,48 @@ describe("processInboundEmail", () => {
       expect(t).toBeGreaterThanOrEqual(before)
       expect(t).toBeLessThanOrEqual(Date.now())
     }
+  })
+
+  it("clamps an old Date up to 8 days ago", async () => {
+    const s = setup({ lookup: hasOrders })
+    const raw = Buffer.from(
+      "From: F <f@example.com>\r\nDate: Mon, 01 Jan 2024 10:00:00 +0000\r\nSubject: x\r\nMessage-ID: <old@x>\r\n\r\nhi\r\n",
+    )
+    const before = Date.now()
+    await processInboundEmail(s.deps, raw, env)
+    const t = (s.ingest.mock.calls[0][0].receivedAt as Date).getTime()
+    const eight = 8 * 24 * 60 * 60 * 1000
+    expect(t).toBeGreaterThanOrEqual(before - eight)
+    expect(t).toBeLessThanOrEqual(Date.now() - eight + 5000)
+  })
+
+  it("stores image/jpg attachments as images", async () => {
+    const s = setup({ lookup: hasOrders })
+    const raw = Buffer.from(
+      [
+        "From: F <f@example.com>",
+        "Subject: pic",
+        "Message-ID: <jpg@x>",
+        "MIME-Version: 1.0",
+        'Content-Type: multipart/mixed; boundary="B"',
+        "",
+        "--B",
+        "Content-Type: text/plain",
+        "",
+        "see attached",
+        "--B",
+        'Content-Type: image/jpg; name="a.jpg"',
+        'Content-Disposition: attachment; filename="a.jpg"',
+        "Content-Transfer-Encoding: base64",
+        "",
+        "AAAA",
+        "--B--",
+        "",
+      ].join("\r\n"),
+    )
+    await processInboundEmail(s.deps, raw, env)
+    expect(s.upload).toHaveBeenCalledTimes(1)
+    expect(s.ingest.mock.calls[0][0].attachments[0]).toMatchObject({ kind: "image", mime: "image/jpg" })
   })
 
   it("keeps a past Date as is", async () => {

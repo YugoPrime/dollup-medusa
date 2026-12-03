@@ -22,6 +22,7 @@ describe("buildReplyEmail", () => {
     expect(s("Re: Order #1333 scheduled")).toBe("Re: Order #1333 scheduled")
     expect(s("Order #1333 scheduled")).toBe("Re: Order #1333 scheduled")
     expect(s("RE: x")).toBe("RE: x")
+    expect(s("RE : Commande #1333")).toBe("RE : Commande #1333")
     expect(s("Fwd: x")).toBe("Re: Fwd: x")
     expect(s(null)).toBe("Re: Doll Up Boutique")
     expect(buildReplyEmail(base).subject).toBe("Re: Doll Up Boutique")

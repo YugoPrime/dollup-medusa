@@ -22,7 +22,10 @@ export type IngestResult =
 
 const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024
 const FULL_TEXT_MAX = 100_000
-const IMAGE_MIMES = new Set(["image/jpeg", "image/png", "image/webp", "image/gif"])
+const IMAGE_MIMES = new Set(["image/jpeg", "image/jpg", "image/png", "image/webp", "image/gif"])
+
+const MAX_PAST_DAYS = 8
+const DAY_MS = 24 * 60 * 60 * 1000
 
 const sha256 = (v: string | Uint8Array) => createHash("sha256").update(v).digest("hex")
 
@@ -53,7 +56,12 @@ export async function processInboundEmail(
   const now = new Date()
   const receivedAt =
     parsed.date && !Number.isNaN(parsed.date.getTime())
-      ? new Date(Math.min(parsed.date.getTime(), now.getTime()))
+      ? new Date(
+          Math.max(
+            Math.min(parsed.date.getTime(), now.getTime()),
+            now.getTime() - MAX_PAST_DAYS * DAY_MS,
+          ),
+        )
       : now
 
   const attachments: StoredAttachment[] = []

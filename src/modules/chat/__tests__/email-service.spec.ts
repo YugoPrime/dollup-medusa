@@ -71,6 +71,20 @@ moduleIntegrationTestRunner<ChatModuleService>({
         expect(await service.listMessages({ thread_id: a.thread.id })).toHaveLength(1)
       })
 
+      it.each(["closed", "snoozed"])("a new email reopens a %s thread; a duplicate does not", async (status) => {
+        const addr = `reopen-${status}@example.com`
+        const a = await ingest({ fromAddress: addr, externalId: `<ro-${status}-1@mail>` })
+        await service.updateThreads({ id: a.thread.id, status } as any)
+        const dup = await ingest({ fromAddress: addr, externalId: `<ro-${status}-1@mail>` })
+        expect(dup.duplicate).toBe(true)
+        const [still] = (await service.listThreads({ id: a.thread.id })) as any[]
+        expect(still.status).toBe(status)
+        const fresh = await ingest({ fromAddress: addr, externalId: `<ro-${status}-2@mail>` })
+        expect(fresh.duplicate).toBe(false)
+        const [reopened] = (await service.listThreads({ id: a.thread.id })) as any[]
+        expect(reopened.status).toBe("open")
+      })
+
       it("two concurrent first emails from one new address → 1 contact, 1 thread, 2 messages", async () => {
         const addr = "race@example.com"
         const [a, b] = await Promise.all([

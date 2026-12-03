@@ -197,8 +197,8 @@ test("network error retried 3 times then KV", async () => {
   assert.equal(kv.puts.length, 1)
 })
 
-test("401 and 429 are retried", async () => {
-  for (const s of [401, 429]) {
+test("401, 404 and 429 are retried", async () => {
+  for (const s of [401, 404, 429]) {
     const kv = makeKv()
     const log = []
     await handleEmail(makeMessage(), makeEnv(kv), { fetchImpl: fetchSeq([s], log), sleep: noSleep })
@@ -225,6 +225,7 @@ test("replayPending outcomes per status", async () => {
     [503, "kept"],
     [400, "dropped"],
     [401, "kept"],
+    [404, "kept"],
     [429, "kept"],
     ["throw", "kept"],
   ]
