@@ -2,6 +2,7 @@ import {
   displayName,
   isAdminAutoLine,
   isAskable,
+  isJustDelivered,
   isNonWebsiteOrder,
   newReviewToken,
   orderKind,
@@ -118,6 +119,19 @@ describe("review rules", () => {
     expect(isAskable(due("2026-10-26"), "2026-11-27")).toBe(false) // 31 days ago
     expect(isAskable(due("2026-11-26", {}, "canceled"), "2026-11-27")).toBe(false)
     expect(isAskable(due("2026-11-26", { exchanged_from: "order_x" }), "2026-11-27")).toBe(false)
+  })
+  it("just delivered: marked delivered (or posted) but not due yet, so staff can ask early", () => {
+    const sent = (day: string, extra: Record<string, unknown> = {}, status = "pending") =>
+      ({ status, created_at: "2026-10-01T08:00:00Z", metadata: { delivery_method: "Home Delivery", ...extra }, fulfillments: [{ created_at: `${day}T06:00:00Z` }] })
+    expect(isJustDelivered(sent("2026-11-27"), "2026-11-27")).toBe(true) // delivered today, due tomorrow
+    expect(isJustDelivered(sent("2026-11-26"), "2026-11-27")).toBe(false) // due today: the normal list has it
+    expect(isJustDelivered(sent("2026-11-23", { delivery_method: "Postage" }), "2026-11-27")).toBe(true) // posted, due the 28th
+    expect(isJustDelivered(sent("2026-11-22", { delivery_method: "Postage" }), "2026-11-27")).toBe(false) // due today
+    expect(isJustDelivered(sent("2026-11-27", {}, "canceled"), "2026-11-27")).toBe(false)
+    expect(isJustDelivered(sent("2026-11-27", { exchanged_from: "order_x" }), "2026-11-27")).toBe(false)
+    expect(isJustDelivered(sent("2026-11-27", { point_of_sale: "DailyRelief" }), "2026-11-27")).toBe(false)
+    const notDelivered = { status: "pending", created_at: "2026-11-27T05:00:00Z", metadata: { delivery_method: "Home Delivery", delivery_date: "2026-11-27" }, fulfillments: [] }
+    expect(isJustDelivered(notDelivered, "2026-11-27")).toBe(false)
   })
   it("display name, token, link, status, website test", () => {
     expect(displayName("Anisha", "Ramdoo", "photo")).toBe("Anisha R.")

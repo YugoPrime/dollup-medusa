@@ -10,8 +10,11 @@ import {
   REVIEW_POINTS,
   isAdminAutoLine,
   isAskable,
+  isJustDelivered,
+  isPostageOrder,
   orderKind,
   productKind,
+  reviewDeliveredDay,
   reviewDueDate,
   reviewLink,
   type DueFulfillment,
@@ -46,6 +49,16 @@ export type QueueRow = {
   due_date: string
   request: { id: string; link: string; asked_at: string | null; asked_via: string | null } | null
   can_remind: boolean
+  /** Marked delivered (posted) but not due yet: only in the staff list, which asks for them. */
+  just_delivered: boolean
+  /** The Mauritius day it was marked delivered, or posted when by_post. */
+  delivered_on: string
+  by_post: boolean
+}
+
+export type QueueOptions = {
+  /** Also return orders marked delivered (posted) but not due yet. The staff list sets it; the email job never does. */
+  justDelivered?: boolean
 }
 
 export type QueueContext = {
@@ -107,15 +120,23 @@ function isoOrNull(value: Date | string | null | undefined): string | null {
  * and the review email job. Dropped: not askable (cancelled, exchange,
  * DailyRelief, not due, older than the window), unconverted drafts, reviewed,
  * settled by hand, and requests that are skipped, reminded (Remind is once,
- * then the row drops off) or used. Sorted oldest due first.
+ * then the row drops off) or used. With `justDelivered`, orders marked
+ * delivered but not due yet come back too, flagged `just_delivered`. Sorted
+ * oldest due first.
  */
-export function buildQueue(orders: QueueOrder[], ctx: QueueContext, today: string): QueueRow[] {
+export function buildQueue(
+  orders: QueueOrder[],
+  ctx: QueueContext,
+  today: string,
+  opts: QueueOptions = {},
+): QueueRow[] {
   const requests = new Map(ctx.requests.map((r) => [r.order_id, r]))
   const remindBy = addDaysToMauritiusDate(today, -REMIND_AFTER_DAYS)
   const rows: QueueRow[] = []
   for (const o of orders) {
     if (o.status === "draft") continue
-    if (!isAskable(o, today)) continue
+    const early = !isAskable(o, today) && opts.justDelivered === true && isJustDelivered(o, today)
+    if (!early && !isAskable(o, today)) continue
     if (ctx.reviewedOrderIds.has(o.id)) continue
     if (ctx.manualDisplayIds.has(o.display_id)) continue
     const req = requests.get(o.id) ?? null
@@ -140,6 +161,9 @@ export function buildQueue(orders: QueueOrder[], ctx: QueueContext, today: strin
         ? { id: req.id, link: reviewLink(req.token), asked_at: askedAt, asked_via: req.asked_via ?? null }
         : null,
       can_remind: askedDay !== null && askedDay <= remindBy,
+      just_delivered: early,
+      delivered_on: reviewDeliveredDay(o)!,
+      by_post: isPostageOrder(o),
     })
   }
   rows.sort((a, b) => a.due_date.localeCompare(b.due_date) || a.display_id - b.display_id)

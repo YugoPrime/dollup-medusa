@@ -38,6 +38,9 @@ function row(over: Partial<QueueRow> = {}): QueueRow {
     due_date: mauritiusToday(),
     request: null,
     can_remind: false,
+    just_delivered: false,
+    delivered_on: mauritiusToday(),
+    by_post: false,
     ...over,
   }
 }
@@ -94,6 +97,10 @@ describe("selectEmailDue window", () => {
   it("due 4 days ago or more is not sent", () => {
     expect(ids(-4)).toBe(0)
     expect(ids(-20)).toBe(0)
+  })
+  it("never emails an order that isn't due yet, even if one reaches the list", () => {
+    expect(ids(1)).toBe(0)
+    expect(selectEmailDue([row({ due_date: today, just_delivered: true })], today)).toEqual([])
   })
 })
 

@@ -139,6 +139,29 @@ export function reviewDueDate(o: DueOrderLike): string | null {
   return base ? addDaysToMauritiusDate(base, days) : null
 }
 
+/** The day reviewDueDate counts from (delivered, or posted for postage); null when the order is never asked. */
+export function reviewDeliveredDay(o: DueOrderLike): string | null {
+  return reviewDueDate(o) ? deliveredDay(o) : null
+}
+
+export function isPostageOrder(o: { metadata: Record<string, unknown> | null }): boolean {
+  const method = o.metadata?.delivery_method
+  return typeof method === "string" && POSTAGE_METHODS.has(method)
+}
+
+/**
+ * Marked delivered (posted, for postage) but not due yet. Rahvi, 3 Dec 2026:
+ * customers say "received" minutes after delivery, so the staff list shows
+ * these and staff can send the link right then. The review email never uses
+ * this: it waits for the due day.
+ */
+export function isJustDelivered(o: DueOrderLike, today: string): boolean {
+  if (o.status === "canceled") return false
+  if (o.metadata?.exchanged_from) return false
+  const due = reviewDueDate(o)
+  return !!due && due > today
+}
+
 export function isAskable(o: DueOrderLike, today: string): boolean {
   if (o.status === "canceled") return false
   if (o.metadata?.exchanged_from) return false

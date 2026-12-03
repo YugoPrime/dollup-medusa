@@ -91,6 +91,9 @@ describe("buildQueue", () => {
         due_date: "2026-11-26",
         request: null,
         can_remind: false,
+        just_delivered: false,
+        delivered_on: "2026-11-25",
+        by_post: false,
       },
     ])
   })
@@ -214,6 +217,45 @@ describe("buildQueue", () => {
       ["o_mid", "2026-11-22"],
       ["o_new", "2026-11-27"],
     ])
+  })
+})
+
+describe("buildQueue with justDelivered (the staff list)", () => {
+  const today = order({ id: "o_today", display_id: 1300, fulfillments: [{ created_at: "2026-11-27T06:00:00.000Z" }] })
+  const posted = order({
+    id: "o_post",
+    display_id: 1301,
+    metadata: { delivery_method: "Postage" },
+    fulfillments: [{ created_at: "2026-11-24T06:00:00.000Z" }],
+  })
+
+  it("off by default (the email job): orders not due yet stay out", () => {
+    expect(buildQueue([today, posted], noCtx(), TODAY)).toEqual([])
+  })
+
+  it("adds orders delivered today and posted parcels not due yet, flagged just_delivered", () => {
+    const rows = buildQueue([order(), today, posted], noCtx(), TODAY, { justDelivered: true })
+    expect(rows.map((r) => [r.order_id, r.just_delivered, r.delivered_on, r.by_post, r.due_date])).toEqual([
+      ["order_1", false, "2026-11-25", false, "2026-11-26"],
+      ["o_today", true, "2026-11-27", false, "2026-11-28"],
+      ["o_post", true, "2026-11-24", true, "2026-11-29"],
+    ])
+  })
+
+  it("a just-delivered order asked today keeps its request and can't be reminded yet", () => {
+    const asked = request({ order_id: "o_today", asked_at: new Date("2026-11-27T05:00:00Z"), asked_via: "copy" })
+    const [row] = buildQueue([today], { ...noCtx(), requests: [asked] }, TODAY, { justDelivered: true })
+    expect(row).toMatchObject({ just_delivered: true, can_remind: false, request: { asked_via: "copy" } })
+  })
+
+  const dropped: [string, QueueOrder, Partial<ReturnType<typeof noCtx>>][] = [
+    ["already reviewed", today, { reviewedOrderIds: new Set(["o_today"]) }],
+    ["skipped", today, { requests: [request({ order_id: "o_today", skipped_at: new Date("2026-11-27T05:00:00Z") })] }],
+    ["cancelled", order({ ...today, status: "canceled" }), {}],
+    ["never marked delivered", order({ ...today, fulfillments: [] }), {}],
+  ]
+  it.each(dropped)("still drops an order %s", (_name, o, ctx) => {
+    expect(buildQueue([o], { ...noCtx(), ...ctx }, TODAY, { justDelivered: true })).toEqual([])
   })
 })
 
@@ -722,6 +764,18 @@ describe("loadQueueRows", () => {
     expect(orders.size).toBe(0)
     const [filters] = (s.loyalty.listLoyaltyTransactions.mock.calls[0] as any[]) ?? []
     expect(filters).toMatchObject({ type: "adjustment", reason: { $ilike: "%as worn by you%" } })
+  })
+
+  it("justDelivered: true adds orders marked delivered today; the default leaves them out", async () => {
+    const today = rawOrder({ id: "order_2", display_id: 1204, fulfillments: [{ created_at: NOW.toISOString() }] })
+    const s = queueSetup([rawOrder(), today])
+    expect((await loadQueueRows(s.deps, NOW)).rows.map((r) => r.order_id)).toEqual(["order_1"])
+    const { rows, orders } = await loadQueueRows(s.deps, NOW, { justDelivered: true })
+    expect(rows.map((r) => [r.order_id, r.just_delivered])).toEqual([
+      ["order_1", false],
+      ["order_2", true],
+    ])
+    expect([...orders.keys()]).toEqual(["order_1", "order_2"])
   })
 
   it("no orders: no further queries", async () => {

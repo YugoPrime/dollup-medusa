@@ -50,6 +50,8 @@ export function selectEmailDue(rows: QueueRow[], today: string): QueueRow[] {
       !!r.email &&
       isSendableEmail(r.email) &&
       !r.request?.asked_at &&
+      !r.just_delivered &&
+      r.due_date <= today &&
       r.due_date >= oldest,
   )
 }
