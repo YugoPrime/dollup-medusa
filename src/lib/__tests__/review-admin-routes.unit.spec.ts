@@ -160,6 +160,24 @@ describe("GET /admin/reviews/queue", () => {
     expect(res.json).toHaveBeenCalledWith({ rows: expect.any(Array) })
     expect(s.query.graph.mock.calls[0][0]).toMatchObject({ entity: "order", filters: { is_draft_order: false } })
   })
+
+  it("includes an order marked delivered today, flagged just_delivered (staff can ask early)", async () => {
+    const s = makeScope()
+    // order_2: the fake scope has a review on order_1.
+    const delivered = {
+      ...rawOrder,
+      id: "order_2",
+      display_id: 1204,
+      metadata: { source: "dm_admin", delivery_method: "Home Delivery" },
+      fulfillments: [{ created_at: new Date(NOW) }],
+    }
+    s.query.graph.mockImplementationOnce(async () => ({ data: [delivered] }))
+    const res = makeRes()
+    await GET_QUEUE({ query: {}, scope: s.scope } as any, res)
+    const { rows } = (res.json as jest.Mock).mock.calls[0][0]
+    expect(rows).toHaveLength(1)
+    expect(rows[0]).toMatchObject({ order_id: "order_2", just_delivered: true, by_post: false })
+  })
 })
 
 describe("POST /admin/reviews/requests", () => {

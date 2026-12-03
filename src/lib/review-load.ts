@@ -11,6 +11,7 @@ import {
   buildQueue,
   buildStaffReviews,
   manualDisplayIds,
+  type QueueOptions,
   type QueueOrder,
   type QueueRow,
   type StaffReview,
@@ -219,6 +220,7 @@ export function queueDepsFromScope(scope: ScopeLike): QueueLoadDeps {
 export async function loadQueueRows(
   deps: QueueLoadDeps,
   now: Date = new Date(),
+  opts: QueueOptions = {},
 ): Promise<{ rows: QueueRow[]; orders: Map<string, QueueOrder> }> {
   const since = new Date(now.getTime() - QUEUE_LOOKBACK_DAYS * DAY_MS)
   // query.graph can't filter on metadata: narrow by date, decide in JS.
@@ -254,6 +256,7 @@ export async function loadQueueRows(
       manualDisplayIds: manualDisplayIds((manual as unknown as { reason?: string | null }[]).map((t) => t.reason)),
     },
     mauritiusToday(now),
+    opts,
   )
   const byId = new Map(orders.map((o) => [o.id, o]))
   return { rows, orders: new Map(rows.map((r) => [r.order_id, byId.get(r.order_id)!])) }
