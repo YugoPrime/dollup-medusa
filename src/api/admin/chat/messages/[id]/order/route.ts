@@ -7,8 +7,11 @@ export const POST = async (req: MedusaRequest, res: MedusaResponse) => {
   const chat: any = req.scope.resolve(CHAT_MODULE)
   const body = (req.body ?? {}) as { order_id?: unknown }
 
-  if (!("order_id" in body) || (body.order_id !== null && typeof body.order_id !== "string")) {
-    res.status(400).json({ error: "order_id must be a string or null" })
+  if (
+    !("order_id" in body) || (body.order_id !== null && typeof body.order_id !== "string") ||
+    (typeof body.order_id === "string" && !body.order_id.trim())
+  ) {
+    res.status(400).json({ error: "order_id must be a non-empty string or null" })
     return
   }
   const orderId = body.order_id as string | null

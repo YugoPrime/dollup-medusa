@@ -113,7 +113,7 @@ describe("POST /admin/chat/messages/:id/order", () => {
   })
 
   it("400 when order_id missing or wrong type", async () => {
-    for (const body of [undefined, {}, { order_id: 5 }, { order_id: {} }]) {
+    for (const body of [undefined, {}, { order_id: 5 }, { order_id: {} }, { order_id: "" }, { order_id: "  " }]) {
       const chat = chatWith({ id: "m", email_meta: {} })
       const { req, res } = mk({ chat, params: { id: "m" }, body })
       await postMove(req, res)
@@ -184,12 +184,12 @@ describe("GET /admin/chat/contacts/:id/orders", () => {
 
   it("email contact: 10 newest, escaped $ilike, all statuses", async () => {
     const chat = { listContacts: jest.fn(async () => [{ id: "c", channel: "email", external_id: "a_b%@x.com" }]) }
-    const orders = [{ id: "o1", display_id: 1, created_at: "d", status: "canceled", total: 10 }]
+    const orders = [{ id: "o1", display_id: 1, created_at: "d", status: "canceled" }]
     const { req, res, graph } = mk({ chat, params: { id: "c" }, orders })
     await getContactOrders(req, res)
     const arg: any = graph.mock.calls[0][0]
     expect(arg.entity).toBe("order")
-    expect(arg.fields).toEqual(["id", "display_id", "created_at", "status", "total"])
+    expect(arg.fields).toEqual(["id", "display_id", "created_at", "status"])
     expect(arg.filters).toEqual({ email: { $ilike: "a\\_b\\%@x.com" } })
     expect(arg.pagination).toEqual({ order: { created_at: "DESC" }, take: 10 })
     expect(res.json).toHaveBeenCalledWith({ orders })

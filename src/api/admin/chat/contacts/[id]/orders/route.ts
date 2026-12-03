@@ -17,7 +17,7 @@ export const GET = async (req: MedusaRequest, res: MedusaResponse) => {
   const query: any = req.scope.resolve(ContainerRegistrationKeys.QUERY)
   const { data } = await query.graph({
     entity: "order",
-    fields: ["id", "display_id", "created_at", "status", "total"],
+    fields: ["id", "display_id", "created_at", "status"],
     filters: { email: { $ilike: escapeLike(String(contact.external_id)) } },
     pagination: { order: { created_at: "DESC" }, take: 10 },
   })
