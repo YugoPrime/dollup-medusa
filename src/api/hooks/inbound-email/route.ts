@@ -1,11 +1,12 @@
 import { timingSafeEqual } from "node:crypto"
 import type { MedusaRequest, MedusaResponse } from "@medusajs/framework/http"
-import { ContainerRegistrationKeys, Modules } from "@medusajs/framework/utils"
+import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 
 import { CHAT_MODULE } from "../../../modules/chat"
 import type ChatModuleService from "../../../modules/chat/service"
 import { buildEmailAlert } from "../../../lib/inbound-email/alert"
 import { processInboundEmail, type IngestDeps } from "../../../lib/inbound-email/ingest"
+import { linkContactToCustomer } from "../../../lib/inbound-email/link-customer"
 import { createOrderLookup } from "../../../lib/inbound-email/match-order"
 import { UnparseableEmailError } from "../../../lib/inbound-email/parse"
 import { uploadInboxAttachmentToR2 } from "../../../lib/r2-inbox-uploader"
@@ -62,35 +63,17 @@ export const POST = async (req: MedusaRequest, res: MedusaResponse) => {
       const n = data?.[0]?.display_id
       return typeof n === "number" ? n : null
     },
-    async linkContactToCustomer(contactId, email) {
-      try {
-        const { data: linked } = await query.graph({
-          entity: "chat_contact",
-          fields: ["id", "customer.id"],
-          filters: { id: contactId },
-        })
-        if (linked?.[0]?.customer?.id) return
-
-        const { data: customers } = await query.graph({
-          entity: "customer",
-          fields: ["id", "has_account", "created_at"],
-          filters: { email: email.toLowerCase() },
-          pagination: { order: { created_at: "DESC" }, take: 20 },
-        })
-        const list = (customers ?? []) as Array<{ id: string; has_account: boolean }>
-        const pick = list.find((c) => c.has_account) ?? list[0]
-        if (!pick) return
-
-        const remoteLink = req.scope.resolve(ContainerRegistrationKeys.LINK) as any
-        await remoteLink.create({
-          [CHAT_MODULE]: { chat_contact_id: contactId },
-          [Modules.CUSTOMER]: { customer_id: pick.id },
-        })
-        await (deps.chat as any).updateContacts({ id: contactId, link_status: "auto" })
-      } catch (err) {
-        logger.error(`inbound-email: link contact failed: ${(err as Error)?.message ?? err}`)
-      }
-    },
+    linkContactToCustomer: (contactId, email) =>
+      linkContactToCustomer(
+        {
+          query,
+          remoteLink: req.scope.resolve(ContainerRegistrationKeys.LINK) as any,
+          chat: req.scope.resolve(CHAT_MODULE) as any,
+          logger,
+        },
+        contactId,
+        email,
+      ),
     async alert(a) {
       await sendTelegram(buildEmailAlert({ ...a, adminOrigin }))
     },

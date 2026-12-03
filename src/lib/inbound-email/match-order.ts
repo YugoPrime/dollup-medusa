@@ -74,7 +74,7 @@ export async function matchOrder(
 }
 
 // Escape LIKE wildcards (and the escape char itself) so an address matches literally.
-function escapeLike(value: string): string {
+export function escapeLike(value: string): string {
   return value.replace(/[\\%_]/g, (c) => "\\" + c)
 }
 

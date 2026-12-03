@@ -1,6 +1,17 @@
 import { readFileSync } from "node:fs"
 import { join } from "node:path"
+import { UnparseableEmailError } from "../../../../lib/inbound-email/parse"
 import { POST } from "../route"
+
+const mockOverride: { fn: null | (() => Promise<unknown>) } = { fn: null }
+jest.mock("../../../../lib/inbound-email/ingest", () => {
+  const actual = jest.requireActual("../../../../lib/inbound-email/ingest")
+  return {
+    ...actual,
+    processInboundEmail: (...args: unknown[]) =>
+      mockOverride.fn ? mockOverride.fn() : (actual.processInboundEmail as any)(...args),
+  }
+})
 
 const fx = (n: string) =>
   readFileSync(join(__dirname, "../../../../lib/inbound-email/__tests__/fixtures", `${n}.eml`))
@@ -30,6 +41,9 @@ describe("POST /hooks/inbound-email", () => {
   const OLD = process.env.INBOUND_EMAIL_SECRET
   beforeEach(() => {
     process.env.INBOUND_EMAIL_SECRET = "s3cret-value"
+  })
+  afterEach(() => {
+    mockOverride.fn = null
   })
   afterAll(() => {
     if (OLD === undefined) delete process.env.INBOUND_EMAIL_SECRET
@@ -62,5 +76,21 @@ describe("POST /hooks/inbound-email", () => {
   })
   it("400 when the body is not a Buffer", async () => {
     expect((await call({ auth: "Bearer s3cret-value", body: { a: 1 } })).status).toBe(400)
+  })
+  it("400 when the pipeline throws UnparseableEmailError", async () => {
+    mockOverride.fn = async () => {
+      throw new UnparseableEmailError()
+    }
+    const r = await call({ auth: "Bearer s3cret-value", body: Buffer.from("garbage") })
+    expect(r.status).toBe(400)
+    expect(r.json).toEqual({ error: "unparseable" })
+  })
+  it("500 when the pipeline throws anything else", async () => {
+    mockOverride.fn = async () => {
+      throw new Error("db down")
+    }
+    const r = await call({ auth: "Bearer s3cret-value", body: Buffer.from("x") })
+    expect(r.status).toBe(500)
+    expect(r.json).toEqual({ error: "internal" })
   })
 })
