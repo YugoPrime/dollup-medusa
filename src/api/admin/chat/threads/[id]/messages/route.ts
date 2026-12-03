@@ -1,6 +1,7 @@
 import type { MedusaRequest, MedusaResponse } from "@medusajs/framework/http"
 import { Resend } from "resend"
 import { CHAT_MODULE } from "../../../../../../modules/chat"
+import { withOrderDisplayIds } from "../../../../../../lib/inbound-email/order-display"
 import { sendEmailReply } from "../../../../../../lib/inbound-email/send-reply"
 
 export const GET = async (req: MedusaRequest, res: MedusaResponse) => {
@@ -12,7 +13,7 @@ export const GET = async (req: MedusaRequest, res: MedusaResponse) => {
     { thread_id: id },
     { take: Number(limit), order: { created_at: "ASC" } }
   )
-  res.json({ messages })
+  res.json({ messages: await withOrderDisplayIds(req.scope, messages) })
 }
 
 export const POST = async (req: MedusaRequest, res: MedusaResponse) => {
