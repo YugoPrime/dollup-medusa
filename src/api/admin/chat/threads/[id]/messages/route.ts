@@ -54,6 +54,20 @@ export const POST = async (req: MedusaRequest, res: MedusaResponse) => {
   }
 
   if (thread.channel === "email") {
+    if (hasAttachments) {
+      const base = (process.env.R2_PUBLIC_URL ?? "").replace(/\/+$/, "")
+      if (!base) {
+        res.status(400).json({ error: "Attachments are not configured" })
+        return
+      }
+      const bad = body.attachments!.some(
+        (a) => typeof a?.url_r2 !== "string" || !a.url_r2.startsWith(`${base}/`)
+      )
+      if (bad) {
+        res.status(400).json({ error: "Invalid attachment URL" })
+        return
+      }
+    }
     const apiKey = process.env.RESEND_API_KEY
     const out = await sendEmailReply(
       { chat, resend: apiKey ? new Resend(apiKey) : null },

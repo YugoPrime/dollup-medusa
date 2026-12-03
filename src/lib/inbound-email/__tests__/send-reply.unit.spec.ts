@@ -60,6 +60,36 @@ describe("buildReplyEmail", () => {
   })
 })
 
+describe("buildReplyEmail sanitising", () => {
+  const CRLF = /[\r\n]/
+  it("strips CR/LF from the subject", () => {
+    const out = buildReplyEmail({ ...base, lastInbound: inbound("x\r\nBcc: a@b.c") })
+    expect(CRLF.test(out.subject)).toBe(false)
+    expect(out.subject).toBe("Re: x Bcc: a@b.c")
+  })
+  it("drops headers for a bad message id", () => {
+    for (const bad of ["<a@b>\r\nBcc: x", "no-brackets", "<a b@c>"]) {
+      const out = buildReplyEmail({ ...base, lastInbound: inbound("Hi", bad) })
+      expect("headers" in out).toBe(false)
+      expect(out.subject).toBe("Re: Hi")
+    }
+  })
+  it("drops only bad references", () => {
+    const out = buildReplyEmail({ ...base, lastInbound: inbound("x", "<m@x>", ["<a@x>", "<b@x>\r\nBcc: y", "junk", "<c@x>"]) })
+    expect(out.headers!.References).toBe("<a@x> <c@x> <m@x>")
+  })
+  it("caps References to first + last 15 + current", () => {
+    const refs = Array.from({ length: 30 }, (_, i) => `<r${i}@x>`)
+    const out = buildReplyEmail({ ...base, lastInbound: inbound("x", "<m@x>", refs) })
+    const parts = out.headers!.References.split(" ")
+    expect(parts).toHaveLength(17)
+    expect(parts[0]).toBe("<r0@x>")
+    expect(parts[1]).toBe("<r15@x>")
+    expect(parts[15]).toBe("<r29@x>")
+    expect(parts[16]).toBe("<m@x>")
+  })
+})
+
 describe("sendEmailReply", () => {
   const ENV = { ...process.env }
   beforeEach(() => {
@@ -177,9 +207,28 @@ describe("sendEmailReply", () => {
     )
     const rec = chat.recordOutboundEmail.mock.calls[0][0]
     expect(rec.attachments).toEqual([
-      { kind: "image", url_r2: "https://r2.x/p/a%20b.jpg?v=1", mime: "image/jpeg", size: 0, filename: "a%20b.jpg" },
+      { kind: "image", url_r2: "https://r2.x/p/a%20b.jpg?v=1", mime: "image/jpeg", size: 0, filename: "a b.jpg" },
       { kind: "image", url_r2: "https://r2.x/c.png", mime: "image/png", size: 5, filename: "c.png" },
     ])
     expect((send.mock.calls[0][0] as any).attachments).toHaveLength(2)
+  })
+
+  it("fails without calling Resend when the customer address is empty", async () => {
+    const chat = mkChat(msgs)
+    chat.listContacts = jest.fn(async () => [{ id: "c1", external_id: "" }])
+    const send = jest.fn()
+    await sendEmailReply({ chat, resend: { emails: { send } } }, input)
+    expect(send).not.toHaveBeenCalled()
+    expect(chat.recordOutboundEmail.mock.calls[0][0]).toMatchObject({ status: "failed", error: "No customer address" })
+  })
+
+  it("lists inbound newest first with a take cap", async () => {
+    const chat = mkChat(msgs)
+    const send = jest.fn(async (_p: any) => ({ data: { id: "r" }, error: null }))
+    await sendEmailReply({ chat, resend: { emails: { send } } }, input)
+    expect(chat.listMessages).toHaveBeenCalledWith(
+      { thread_id: "t1", direction: "inbound" },
+      { order: { created_at: "DESC" }, take: 50 }
+    )
   })
 })

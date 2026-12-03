@@ -19,5 +19,9 @@ export const POST = async (req: MedusaRequest, res: MedusaResponse) => {
   let updated: any = null
   if (markRead) updated = await chat.markThreadRead(id)
   if (Object.keys(patch).length > 1) updated = await chat.updateThreads(patch as any)
+  if (!updated) {
+    const [current] = await chat.listThreads({ id })
+    updated = current ?? null
+  }
   res.json({ thread: updated })
 }

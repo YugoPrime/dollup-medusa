@@ -62,4 +62,28 @@ describe("POST thread messages", () => {
     await POST(req, res)
     expect(res.status).toHaveBeenCalledWith(400)
   })
+
+  it("rejects attachments outside R2_PUBLIC_URL and when it is unset", async () => {
+    const a = { url_r2: "https://evil.example/a.jpg", mime: "image/jpeg" }
+    process.env.R2_PUBLIC_URL = "https://pub.r2.dev/"
+    let r = mkReq("email", { text: "hi", attachments: [a] })
+    await POST(r.req, r.res)
+    expect(r.res.status).toHaveBeenCalledWith(400)
+    expect(sendEmailReply).not.toHaveBeenCalled()
+
+    r = mkReq("email", { text: "hi", attachments: [{ url_r2: "https://pub.r2.dev.evil.com/a.jpg", mime: "image/jpeg" }] })
+    await POST(r.req, r.res)
+    expect(r.res.status).toHaveBeenCalledWith(400)
+
+    r = mkReq("email", { text: "hi", attachments: [{ url_r2: "https://pub.r2.dev/inbox/a.jpg", mime: "image/jpeg" }] })
+    await POST(r.req, r.res)
+    expect(r.res.status).not.toHaveBeenCalled()
+    expect(sendEmailReply).toHaveBeenCalledTimes(1)
+
+    delete process.env.R2_PUBLIC_URL
+    r = mkReq("email", { text: "hi", attachments: [a] })
+    await POST(r.req, r.res)
+    expect(r.res.status).toHaveBeenCalledWith(400)
+    expect(r.res.json).toHaveBeenCalledWith({ error: "Attachments are not configured" })
+  })
 })

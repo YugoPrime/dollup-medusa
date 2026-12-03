@@ -8,6 +8,19 @@ export type ResendLike = {
 }
 
 const SIGN_OFF = "Doll Up Boutique"
+const MESSAGE_ID = /^<[^<>\s]+>$/
+const MAX_TAIL_REFS = 15
+
+// Customer-controlled: strip CR/LF and other C0 controls (except tab) so a
+// decoded subject can never inject headers.
+const cleanSubject = (s: string | null | undefined): string =>
+  (s ?? "").replace(/[\u0000-\u0008\u000A-\u001F\u007F]+/g, " ").trim()
+
+function capReferences(refs: string[]): string[] {
+  const uniq = refs.filter((r, i) => refs.indexOf(r) === i)
+  if (uniq.length <= MAX_TAIL_REFS + 1) return uniq
+  return [uniq[0], ...uniq.slice(-MAX_TAIL_REFS)]
+}
 
 const escapeHtml = (s: string) =>
   s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;")
@@ -31,7 +44,7 @@ export function buildReplyEmail(input: {
   headers?: Record<string, string>
   attachments?: Array<{ path: string; filename: string }>
 } {
-  const rawSubject = input.lastInbound?.subject?.trim() || ""
+  const rawSubject = cleanSubject(input.lastInbound?.subject)
   const subject = rawSubject
     ? /^re:/i.test(rawSubject)
       ? rawSubject
@@ -58,10 +71,13 @@ export function buildReplyEmail(input: {
   }
 
   const mid = input.lastInbound?.messageId
-  if (mid) {
+  if (mid && MESSAGE_ID.test(mid)) {
+    const refs = capReferences(
+      (input.lastInbound!.references ?? []).filter((r) => MESSAGE_ID.test(r) && r !== mid)
+    )
     out.headers = {
       "In-Reply-To": mid,
-      References: [...(input.lastInbound!.references ?? []), mid].join(" "),
+      References: [...refs, mid].join(" "),
     }
   }
 
@@ -72,11 +88,17 @@ export function buildReplyEmail(input: {
 }
 
 function basename(url: string): string | null {
+  let raw: string | null
   try {
-    const p = new URL(url).pathname
-    return p.split("/").filter(Boolean).pop() ?? null
+    raw = new URL(url).pathname.split("/").filter(Boolean).pop() ?? null
   } catch {
-    return url.split("?")[0].split("/").filter(Boolean).pop() ?? null
+    raw = url.split("?")[0].split("/").filter(Boolean).pop() ?? null
+  }
+  if (!raw) return null
+  try {
+    return decodeURIComponent(raw)
+  } catch {
+    return raw
   }
 }
 
@@ -104,7 +126,10 @@ export async function sendEmailReply(
   const toAddress: string = contact?.external_id ?? ""
 
   const inbound: any[] = (
-    await chat.listMessages({ thread_id: input.threadId, direction: "inbound" })
+    await chat.listMessages(
+      { thread_id: input.threadId, direction: "inbound" },
+      { order: { created_at: "DESC" }, take: 50 }
+    )
   ).sort(newestFirst)
   const targetOrder = input.orderId ?? inbound[0]?.order_id ?? null
   const last =
@@ -156,6 +181,9 @@ export async function sendEmailReply(
 
   if (!resend || !fromEmail) {
     return record("failed", "Email sending is not configured", null, null)
+  }
+  if (!toAddress.trim()) {
+    return record("failed", "No customer address", null, null)
   }
 
   const built = buildReplyEmail({

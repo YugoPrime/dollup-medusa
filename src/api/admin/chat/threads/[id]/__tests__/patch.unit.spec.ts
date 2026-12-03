@@ -3,6 +3,7 @@ import { POST } from "../route"
 const mk = (body: any) => {
   const chat: any = {
     markThreadRead: jest.fn(async () => ({ id: "t1", unread_count: 0 })),
+    listThreads: jest.fn(async () => [{ id: "t1", status: "open" }]),
     updateThreads: jest.fn(async (p: any) => ({ id: "t1", ...p })),
   }
   const req: any = { params: { id: "t1" }, body, scope: { resolve: () => chat } }
@@ -38,5 +39,12 @@ describe("thread patch", () => {
     await POST(req, res)
     expect(chat.markThreadRead).not.toHaveBeenCalled()
     expect(chat.updateThreads).toHaveBeenCalledWith({ id: "t1", unread_count: 3 })
+  })
+
+  it("empty body returns the current thread", async () => {
+    const { req, res, chat } = mk({})
+    await POST(req, res)
+    expect(chat.updateThreads).not.toHaveBeenCalled()
+    expect(res.json).toHaveBeenCalledWith({ thread: { id: "t1", status: "open" } })
   })
 })
