@@ -122,6 +122,27 @@ describe("searchCustomerOrders", () => {
   })
 })
 
+describe("searchCustomerOrders order number", () => {
+  // query.graph's generated types call display_id a string.
+  it("returns the order number as a number when it comes as text", () => {
+    const rows = searchCustomerOrders(
+      [{ ...order("o1", "2026-07-01T08:00:00.000Z", { first_name: "Asha", phone: "5941 6359" }), display_id: "1324" }],
+      "asha",
+      5,
+    )
+    expect(rows[0].display_id).toBe(1324)
+  })
+
+  it("returns no order number when there is none", () => {
+    const rows = searchCustomerOrders(
+      [{ ...order("o1", "2026-07-01T08:00:00.000Z", { first_name: "Asha", phone: "5941 6359" }), display_id: null }],
+      "asha",
+      5,
+    )
+    expect(rows[0].display_id).toBeNull()
+  })
+})
+
 describe("parseCustomerSearch", () => {
   it("trims the query and defaults the limit", () => {
     expect(parseCustomerSearch({ q: "  asha " })).toEqual({ q: "asha", limit: 200 })

@@ -21,7 +21,8 @@ type AddressLike = {
 
 type OrderLike = {
   id: string
-  display_id?: number | null
+  // A number in the database; query.graph's generated types call it a string.
+  display_id?: number | string | null
   created_at?: unknown
   email?: string | null
   metadata?: Record<string, unknown> | null
@@ -69,6 +70,12 @@ function toMs(value: unknown): number {
 
 const digitsOf = (value: string | null | undefined) => (value ?? "").replace(/\D/g, "")
 
+function orderNumber(value: number | string | null | undefined): number | null {
+  if (value === null || value === undefined || value === "") return null
+  const n = Number(value)
+  return Number.isFinite(n) ? n : null
+}
+
 /** Matching orders, newest first, shaped as the admin reads them. */
 export function searchCustomerOrders(
   orders: OrderLike[],
@@ -98,7 +105,7 @@ export function searchCustomerOrders(
       const pseudo = o.metadata?.pseudo
       return {
         id: o.id,
-        display_id: o.display_id ?? null,
+        display_id: orderNumber(o.display_id),
         created_at: Number.isNaN(ms) ? null : new Date(ms).toISOString(),
         email: o.email ?? null,
         shipping_address: {
