@@ -12,4 +12,4 @@ crons = ["*/10 * * * *"]
 
 [[kv_namespaces]]
 binding = "PENDING"
-id = "00000000000000000000000000000000"
+id = "8d745a8a9a8e4012a6938dec00d53464"
