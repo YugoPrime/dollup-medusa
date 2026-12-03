@@ -34,7 +34,13 @@ From the backend repo root:
 npx --yes wrangler@4.135.0 deploy --config workers/inbound-email/wrangler.toml
 ```
 
-Then point the `hello@dollupboutique.com` Email Routing rule at this Worker (dashboard, or the REST API).
+Then point the `hello@dollupboutique.com` Email Routing rule at this Worker:
+
+```
+node workers/inbound-email/scripts/switch-hello.mjs
+```
+
+`scripts/route-rule.mjs <address> <worker|gmail>` does the same for any one address (it was proven on `inbox-test@`). All three scripts read the token from `~/.cf-token-dollup`, change only the rule's action, and re-read the rule to confirm.
 
 ## Watch it live
 
@@ -50,9 +56,15 @@ node --test "workers/inbound-email/test/*.test.mjs"
 
 ## Rollback
 
-Put the `hello@` routing rule back to "forward to dollup230@gmail.com" through the Cloudflare REST API (Email Routing rules endpoint). The Worker can stay deployed, it is just no longer called.
+Put the `hello@` routing rule back to "forward to dollup230@gmail.com". The Worker can stay deployed, it is just no longer called.
 
-Steps (the token is read from `~/.cf-token-dollup` into a shell variable, never written here).
+Fastest, from the backend repo root:
+
+```
+node workers/inbound-email/scripts/rollback-hello.mjs
+```
+
+Without the script, the same through the Cloudflare REST API (Email Routing rules endpoint). Steps (the token is read from `~/.cf-token-dollup` into a shell variable, never written here).
 
 PowerShell 5.1:
 
