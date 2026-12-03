@@ -20,11 +20,11 @@ type OrderLike = {
 }
 
 // Noon in Mauritius (UTC+4, no DST), so whole-day steps never change the date.
-function muNoon(day: string): number {
+export function muNoon(day: string): number {
   return Date.parse(`${day}T12:00:00.000+04:00`)
 }
 
-function isRealDay(value: unknown): value is string {
+export function isRealDay(value: unknown): value is string {
   if (typeof value !== "string" || !DAY_RE.test(value)) return false
   const ms = muNoon(value)
   // Round-trip, so 2026-02-31 (which rolls over to 3 Mar) is refused.
