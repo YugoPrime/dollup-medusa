@@ -20,15 +20,18 @@ const small: React.CSSProperties = {
   margin: "0 0 12px 0",
 }
 
-/** Draft copy, in the voice of the /photo, /words and /private scripts. The owner signs it off. */
-function intro(kind: ReviewRequestEmailData["kind"], displayId: number): string {
+/**
+ * In the voice of the /photo, /words and /private scripts. Rahvi, 4 Dec 2026:
+ * the photo ask asks only for the photo (no "how does it fit?").
+ */
+export function reviewRequestIntro(kind: ReviewRequestEmailData["kind"], displayId: number): string {
   if (kind === "private") {
     return "Just checking on your last order: is everything OK? A few words on the quality and a score out of 5 are all we need. Your reply stays private: your name is never shown with it."
   }
   if (kind === "words") {
     return `Your order #${displayId} arrived recently: are you happy with it? Tell us in a few words how the size and the fabric feel, with a score out of 5.`
   }
-  return `Your order #${displayId} arrived recently: how does it fit? If you have a minute, tell us the fit (small, true to size or big) and your score out of 5, and add a photo of you wearing it. Your face doesn't need to show.`
+  return `If you have a minute, send us a photo of you wearing your order #${displayId} and a few words about it. Your face doesn't need to show.`
 }
 
 export default function ReviewRequestEmail(data: ReviewRequestEmailData) {
@@ -50,7 +53,7 @@ export default function ReviewRequestEmail(data: ReviewRequestEmailData) {
           : `Hi ${name}, how do you like your order?`}
       </Heading>
       <GoldLine />
-      <Paragraph>{intro(kind, displayId)}</Paragraph>
+      <Paragraph>{reviewRequestIntro(kind, displayId)}</Paragraph>
 
       {shown.length > 0 ? (
         <Section style={{ margin: "0 0 16px 0" }}>
