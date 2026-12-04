@@ -96,6 +96,25 @@ describe("review rules", () => {
     expect(reviewDueDate(o({ delivery_method: "Home Delivery", delivery_date: "2026-11-25", dm_delivered: true }))).toBe("2026-11-26")
     expect(reviewDueDate(o({ delivery_method: "Home Delivery", delivery_date: "tbd", dm_delivered: true }))).toBe("2026-11-21")
   })
+  // Rahvi, 4 Dec 2026: closing old orders late must not ask for a review.
+  it("never asks an order marked delivered more than 7 days after its booked day", () => {
+    const marked = (day: string) => [{ created_at: `${day}T06:00:00Z` }]
+    // booked 20 Nov: marked 27 Nov (7 days late) still asked, 28 Nov (8 days) never
+    expect(reviewDueDate(o({ delivery_method: "Home Delivery", delivery_date: "2026-11-20" }, marked("2026-11-27")))).toBe("2026-11-28")
+    expect(reviewDueDate(o({ delivery_method: "Home Delivery", delivery_date: "2026-11-20" }, marked("2026-11-28")))).toBeNull()
+    // 4 Dec close-out: booked 30 Oct, marked 4 Dec
+    expect(reviewDueDate(o({ delivery_method: "My Delivery", delivery_date: "2026-10-30" }, marked("2026-12-04")))).toBeNull()
+    // postage counts from the posting day the same way
+    expect(reviewDueDate(o({ delivery_method: "Postage", delivery_date: "2026-11-01" }, marked("2026-11-20")))).toBeNull()
+    // no / unreadable booked day: no late rule
+    expect(reviewDueDate(o({ delivery_method: "Pick Up" }, marked("2026-12-04")))).toBe("2026-12-05")
+    expect(reviewDueDate(o({ delivery_method: "Pick Up", delivery_date: "tbd" }, marked("2026-12-04")))).toBe("2026-12-05")
+    // Mauritius day: 21:30 UTC on 27 Nov is 28 Nov in Mauritius = 8 days after the 20th
+    expect(reviewDueDate(o({ delivery_method: "Home Delivery", delivery_date: "2026-11-20" }, [{ created_at: "2026-11-27T21:30:00Z" }]))).toBeNull()
+    // manual-only orders count from the booked day itself: never late
+    expect(reviewDueDate(o({ delivery_method: "Home Delivery", delivery_date: "2026-10-01", dm_delivered: true }))).toBe("2026-10-02")
+    expect(isJustDelivered(o({ delivery_method: "Home Delivery", delivery_date: "2026-11-20" }, marked("2026-12-04")), "2026-12-04")).toBe(false)
+  })
   it("postage: 5 days after posting", () => {
     const posted25 = [{ created_at: "2026-11-25T06:00:00Z" }]
     expect(reviewDueDate(o({ delivery_method: "Postage" }, posted25))).toBe("2026-11-30")

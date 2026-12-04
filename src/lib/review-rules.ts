@@ -9,6 +9,8 @@ export const MIN_WORDS = 15
 export const LINK_DAYS = 30
 export const REMIND_AFTER_DAYS = 4
 export const ASK_WINDOW_DAYS = 30
+/** Marked delivered more than this many days after the booked day: never asked. */
+export const LATE_MARK_DAYS = 7
 
 export type ProductLike = {
   categories?:
@@ -125,6 +127,13 @@ function deliveredDay(o: DueOrderLike): string | null {
   return DATE_RE.test(raw) ? raw : toMauritiusDay(o.created_at)
 }
 
+/**
+ * When the review ask is due: 1 day after the order is marked delivered (5
+ * after posting). Never (null) for DailyRelief sales, unknown delivery ways,
+ * orders not delivered yet, and orders marked delivered more than
+ * LATE_MARK_DAYS after their booked day (Rahvi, 4 Dec 2026: closing old
+ * orders late must not ask for a review).
+ */
 export function reviewDueDate(o: DueOrderLike): string | null {
   const meta = o.metadata ?? {}
   if (meta.point_of_sale === "DailyRelief") return null
@@ -136,7 +145,10 @@ export function reviewDueDate(o: DueOrderLike): string | null {
       : null
   if (days === null) return null
   const base = deliveredDay(o)
-  return base ? addDaysToMauritiusDate(base, days) : null
+  if (!base) return null
+  const booked = typeof meta.delivery_date === "string" ? meta.delivery_date.trim() : ""
+  if (DATE_RE.test(booked) && base > addDaysToMauritiusDate(booked, LATE_MARK_DAYS)) return null
+  return addDaysToMauritiusDate(base, days)
 }
 
 /** The day reviewDueDate counts from (delivered, or posted for postage); null when the order is never asked. */
