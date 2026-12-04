@@ -37,7 +37,8 @@ export type { ReviewRequestEmailData, ReviewPhotoApprovedEmailData }
 /**
  * Only orders that became due in the last 3 days are emailed, so "arrived a few
  * days ago" stays true and switching the job on does not email a month of old
- * orders at once. Older due orders stay in the staff list.
+ * orders at once. Older due orders stay in the staff list until 7 days after
+ * they became due (NEW_ASK_WINDOW_DAYS in review-rules).
  */
 export const EMAIL_DUE_WINDOW_DAYS = 3
 
