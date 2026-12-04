@@ -118,7 +118,8 @@ function isoOrNull(value: Date | string | null | undefined): string | null {
 /**
  * The due rule (spec §5) plus the request state: one source for the staff list
  * and the review email job. Dropped: not askable (cancelled, exchange,
- * DailyRelief, not due, older than the window), unconverted drafts, reviewed,
+ * DailyRelief, not due, marked delivered late, older than the window: 7 days
+ * never asked, 30 asked), unconverted drafts, reviewed,
  * settled by hand, and requests that are skipped, reminded (Remind is once,
  * then the row drops off) or used. With `justDelivered`, orders marked
  * delivered but not due yet come back too, flagged `just_delivered`. Sorted
@@ -135,11 +136,13 @@ export function buildQueue(
   const rows: QueueRow[] = []
   for (const o of orders) {
     if (o.status === "draft") continue
-    const early = !isAskable(o, today) && opts.justDelivered === true && isJustDelivered(o, today)
-    if (!early && !isAskable(o, today)) continue
+    const req = requests.get(o.id) ?? null
+    // Never asked: 7-day window; asked: 30 days, so its reminder still shows.
+    const askable = isAskable(o, today, { asked: !!req?.asked_at })
+    const early = !askable && opts.justDelivered === true && isJustDelivered(o, today)
+    if (!early && !askable) continue
     if (ctx.reviewedOrderIds.has(o.id)) continue
     if (ctx.manualDisplayIds.has(o.display_id)) continue
-    const req = requests.get(o.id) ?? null
     if (req && (req.skipped_at || req.reminded_at || req.used_at)) continue
 
     const askedAt = isoOrNull(req?.asked_at)
