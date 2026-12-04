@@ -9,6 +9,8 @@ export const MIN_WORDS = 15
 export const LINK_DAYS = 30
 export const REMIND_AFTER_DAYS = 4
 export const ASK_WINDOW_DAYS = 30
+/** A never-asked order drops off the ask list this many days after its due day. */
+export const NEW_ASK_WINDOW_DAYS = 7
 /** Marked delivered more than this many days after the booked day: never asked. */
 export const LATE_MARK_DAYS = 7
 
@@ -174,12 +176,18 @@ export function isJustDelivered(o: DueOrderLike, today: string): boolean {
   return !!due && due > today
 }
 
-export function isAskable(o: DueOrderLike, today: string): boolean {
+/**
+ * Due today or earlier, and still inside the window: NEW_ASK_WINDOW_DAYS for
+ * an order nobody asked yet (Rahvi, 4 Dec 2026), ASK_WINDOW_DAYS once asked so
+ * the reminder can still show.
+ */
+export function isAskable(o: DueOrderLike, today: string, opts: { asked?: boolean } = {}): boolean {
   if (o.status === "canceled") return false
   if (o.metadata?.exchanged_from) return false
   const due = reviewDueDate(o)
   if (!due) return false
-  return due <= today && due >= addDaysToMauritiusDate(today, -ASK_WINDOW_DAYS)
+  const window = opts.asked ? ASK_WINDOW_DAYS : NEW_ASK_WINDOW_DAYS
+  return due <= today && due >= addDaysToMauritiusDate(today, -window)
 }
 
 export function displayName(

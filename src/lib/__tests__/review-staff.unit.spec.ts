@@ -154,6 +154,20 @@ describe("buildQueue", () => {
     }
   })
 
+  // Rahvi, 4 Dec 2026: a never-asked order drops off 7 days after its due day;
+  // an asked one stays so its reminder still shows.
+  it("never asked and due 8 days ago: gone; asked: still listed for its reminder", () => {
+    const old = order({
+      metadata: { source: "dm_admin", delivery_method: "Home Delivery", delivery_date: "2026-11-18" },
+      fulfillments: [{ created_at: "2026-11-18T06:00:00.000Z" }], // due the 19th = 8 days before TODAY
+    })
+    expect(buildQueue([old], noCtx(), TODAY)).toEqual([])
+    const asked = request({ asked_at: new Date("2026-11-22T08:00:00Z"), asked_via: "whatsapp" })
+    const rows = buildQueue([old], { ...noCtx(), requests: [asked] }, TODAY)
+    expect(rows).toHaveLength(1)
+    expect(rows[0]).toMatchObject({ order_id: "order_1", due_date: "2026-11-19", can_remind: true })
+  })
+
   it("a request created but never sent shows its link and can't be reminded", () => {
     const [row] = buildQueue([order()], { ...noCtx(), requests: [request()] }, TODAY)
     expect(row.request).toMatchObject({ id: "revreq_1", asked_at: null, asked_via: null })
@@ -206,14 +220,14 @@ describe("buildQueue", () => {
     const rows = buildQueue(
       [
         order({ id: "o_new", display_id: 3, metadata: { delivery_method: "Home Delivery" }, fulfillments: [{ created_at: "2026-11-26T06:00:00.000Z" }] }),
-        order({ id: "o_old", display_id: 1, metadata: { delivery_method: "Postage" }, fulfillments: [{ created_at: "2026-11-01T06:00:00.000Z" }] }),
+        order({ id: "o_old", display_id: 1, metadata: { delivery_method: "Postage" }, fulfillments: [{ created_at: "2026-11-16T06:00:00.000Z" }] }),
         order({ id: "o_mid", display_id: 2, metadata: { delivery_method: "Pick Up" }, fulfillments: [{ created_at: "2026-11-21T06:00:00.000Z" }] }),
       ],
       noCtx(),
       TODAY,
     )
     expect(rows.map((r) => [r.order_id, r.due_date])).toEqual([
-      ["o_old", "2026-11-06"],
+      ["o_old", "2026-11-21"], // posted the 16th, due 6 days ago: inside the 7-day window
       ["o_mid", "2026-11-22"],
       ["o_new", "2026-11-27"],
     ])

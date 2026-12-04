@@ -134,8 +134,12 @@ describe("review rules", () => {
       ({ status, created_at: "2026-10-01T08:00:00Z", metadata: { delivery_method: "Home Delivery", ...extra }, fulfillments: [{ created_at: `${day}T06:00:00Z` }] })
     expect(isAskable(due("2026-11-26"), "2026-11-27")).toBe(true) // due today
     expect(isAskable(due("2026-11-27"), "2026-11-27")).toBe(false) // due tomorrow
-    expect(isAskable(due("2026-10-27"), "2026-11-27")).toBe(true) // due 2026-10-28 = 30 days ago
-    expect(isAskable(due("2026-10-26"), "2026-11-27")).toBe(false) // 31 days ago
+    // Asked already: stays 30 days so the reminder can still show.
+    expect(isAskable(due("2026-10-27"), "2026-11-27", { asked: true })).toBe(true) // due 2026-10-28 = 30 days ago
+    expect(isAskable(due("2026-10-26"), "2026-11-27", { asked: true })).toBe(false) // 31 days ago
+    // Never asked: drops off after 7 days (Rahvi, 4 Dec 2026).
+    expect(isAskable(due("2026-11-19"), "2026-11-27")).toBe(true) // due 20 Nov = 7 days ago
+    expect(isAskable(due("2026-11-18"), "2026-11-27")).toBe(false) // 8 days ago
     expect(isAskable(due("2026-11-26", {}, "canceled"), "2026-11-27")).toBe(false)
     expect(isAskable(due("2026-11-26", { exchanged_from: "order_x" }), "2026-11-27")).toBe(false)
   })
