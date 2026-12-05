@@ -372,6 +372,38 @@ describe("newsletter-resend", () => {
       expect(c.storefrontUrl).toBe("https://s.test")
     })
 
+    it("sends from RESEND_NEWSLETTER_FROM_EMAIL, with replies still going to the main address", () => {
+      const c = getNewsletterConfig({
+        RESEND_API_KEY: "k",
+        RESEND_FROM_EMAIL: "hello@dollupboutique.com",
+        RESEND_NEWSLETTER_FROM_EMAIL: " hello@news.dollupboutique.com ",
+        RESEND_FROM_NAME: "Doll Up Boutique",
+      })
+      expect(c.from).toBe("Doll Up Boutique <hello@news.dollupboutique.com>")
+      expect(c.replyTo).toBe("hello@dollupboutique.com")
+    })
+
+    it("keeps RESEND_REPLY_TO when a newsletter sender is set", () => {
+      const c = getNewsletterConfig({
+        RESEND_API_KEY: "k",
+        RESEND_FROM_EMAIL: "hello@dollupboutique.com",
+        RESEND_NEWSLETTER_FROM_EMAIL: "hello@news.dollupboutique.com",
+        RESEND_REPLY_TO: "r@d.com",
+      })
+      expect(c.replyTo).toBe("r@d.com")
+    })
+
+    it("uses the newsletter sender alone when RESEND_FROM_EMAIL is unset", () => {
+      const c = getNewsletterConfig({ RESEND_API_KEY: "k", RESEND_NEWSLETTER_FROM_EMAIL: "n@news.d.com" })
+      expect(c.from).toBe("Doll Up Team <n@news.d.com>")
+      expect(c.replyTo).toBe("n@news.d.com")
+    })
+
+    it("ignores a blank RESEND_NEWSLETTER_FROM_EMAIL", () => {
+      const c = getNewsletterConfig({ RESEND_API_KEY: "k", RESEND_FROM_EMAIL: "h@d.com", RESEND_NEWSLETTER_FROM_EMAIL: "  " })
+      expect(c.from).toBe("Doll Up Team <h@d.com>")
+    })
+
     it("strips trailing slashes from STOREFRONT_URL", () => {
       const base = { RESEND_API_KEY: "k", RESEND_FROM_EMAIL: "h@d.com" }
       expect(getNewsletterConfig({ ...base, STOREFRONT_URL: "https://dollupboutique.com/" }).storefrontUrl).toBe("https://dollupboutique.com")

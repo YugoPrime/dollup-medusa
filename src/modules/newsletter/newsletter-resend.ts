@@ -13,10 +13,12 @@ export type NewsletterConfig = {
 
 export function getNewsletterConfig(env: NodeJS.ProcessEnv = process.env): NewsletterConfig {
   const apiKey = env.RESEND_NEWSLETTER_API_KEY || env.RESEND_API_KEY
-  const fromEmail = env.RESEND_FROM_EMAIL
+  // The newsletter sends from its own subdomain (RESEND_NEWSLETTER_FROM_EMAIL) so
+  // Gmail doesn't learn to file order emails from the main address as Promotions.
+  const fromEmail = env.RESEND_NEWSLETTER_FROM_EMAIL?.trim() || env.RESEND_FROM_EMAIL
   const missing: string[] = []
   if (!apiKey) missing.push("RESEND_NEWSLETTER_API_KEY (or RESEND_API_KEY)")
-  if (!fromEmail) missing.push("RESEND_FROM_EMAIL")
+  if (!fromEmail) missing.push("RESEND_FROM_EMAIL (or RESEND_NEWSLETTER_FROM_EMAIL)")
   if (missing.length > 0 || !apiKey || !fromEmail) {
     throw new MedusaError(MedusaError.Types.INVALID_DATA, `Missing env: ${missing.join(", ")}`)
   }
@@ -32,7 +34,8 @@ export function getNewsletterConfig(env: NodeJS.ProcessEnv = process.env): Newsl
   return {
     apiKey,
     from: `${env.RESEND_FROM_NAME || "Doll Up Team"} <${fromEmail}>`,
-    replyTo: env.RESEND_REPLY_TO || fromEmail,
+    // Replies go to the main inbox (hello@ → inbound Worker), never the newsletter subdomain.
+    replyTo: env.RESEND_REPLY_TO || env.RESEND_FROM_EMAIL || fromEmail,
     segments: { main, after_dark: afterDark },
     storefrontUrl: (env.STOREFRONT_URL ?? "").trim().replace(/\/+$/, "") || "https://dollupboutique.com",
   }

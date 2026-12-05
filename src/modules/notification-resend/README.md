@@ -13,6 +13,8 @@ Resend email provider for the Medusa Notification Module.
 - `RESEND_REPLY_TO` — reply-to address (default = same as FROM_EMAIL)
 - `STOREFRONT_URL` — used in email links + logo (default `https://shop.dollupboutique.com`)
 
+Why separate senders (Dec 2026): Gmail sorts by sender, so newsletters from the same address pushed order emails into the Promotions tab. The newsletter sends from `news.dollupboutique.com` (`RESEND_NEWSLETTER_FROM_EMAIL`, with Resend open/click tracking), and order emails send from the apex domain with tracking off.
+
 When `RESEND_API_KEY` or `RESEND_FROM_EMAIL` is missing, the provider is **not registered** — Medusa boots cleanly without email and the local `feed` provider still drives admin notifications.
 
 ## Templates

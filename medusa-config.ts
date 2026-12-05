@@ -243,7 +243,12 @@ module.exports = defineConfig({
                   options: {
                     channels: ["email"],
                     api_key: process.env.RESEND_API_KEY,
-                    from: process.env.RESEND_FROM_EMAIL,
+                    // Order/account emails can send from their own address
+                    // (orders@) so they don't share Gmail's view of the
+                    // newsletter sender. Replies still go to RESEND_REPLY_TO.
+                    from:
+                      process.env.RESEND_ORDER_FROM_EMAIL?.trim() ||
+                      process.env.RESEND_FROM_EMAIL,
                     from_name:
                       process.env.RESEND_FROM_NAME ?? "Doll Up Team",
                     reply_to:
