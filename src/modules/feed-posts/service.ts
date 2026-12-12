@@ -101,6 +101,11 @@ class FeedPostsModuleService extends MedusaService({ FeedPost }) {
     await this.updateFeedPosts({ id, ...content } as unknown as Parameters<this["updateFeedPosts"]>[0])
   }
 
+  /** Sets which photos a day posts (the Feed Planner's photo picker). */
+  async setImageUrls(id: string, imageUrls: string[]): Promise<void> {
+    await this.updateFeedPosts({ id, image_urls: imageUrls } as unknown as Parameters<this["updateFeedPosts"]>[0])
+  }
+
   /** Records a failed publish attempt, bumping attempt_count. */
   async markFailed(id: string, error: string): Promise<number> {
     const [row] = await this.listFeedPosts({ id })
