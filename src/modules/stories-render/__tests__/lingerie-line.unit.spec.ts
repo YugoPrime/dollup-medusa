@@ -1,4 +1,10 @@
-import { AFTERDARK_LINE_MAX_CHARS, LINGERIE_CATEGORY_ID, withLingerieLine } from "../lingerie-line"
+import {
+  AFTERDARK_LINE_FIT_CHARS,
+  AFTERDARK_LINE_MAX_CHARS,
+  LINGERIE_CATEGORY_ID,
+  lingerieLineProblem,
+  withLingerieLine,
+} from "../lingerie-line"
 import type { PickedRender } from "../picker"
 import type { ProductSnapshot } from "../../stories/snapshot"
 
@@ -64,5 +70,32 @@ describe("withLingerieLine", () => {
   it("the line is trimmed", () => {
     const r = withLingerieLine(picked("product-1color"), snap([LINGERIE_CATEGORY_ID]), `  ${LINE} `)
     expect(r!.text_overrides.afterdark_line).toBe(LINE)
+  })
+
+  // Measured in headless Chrome 150 at 34px Inter with 40px side padding:
+  // sentence-case text fits up to ~60 characters on the one-line band;
+  // past that it runs off the edge and is cut (white-space: nowrap).
+  it("a line too long for the one-line band is dropped (61-70 characters)", () => {
+    expect(AFTERDARK_LINE_FIT_CHARS).toBe(60)
+    const sixtyOne = "Psst… our 18+ After Dark collection is in stock now · DM us!!"
+    expect([...sixtyOne].length).toBe(61)
+    expect(withLingerieLine(picked("product-1color"), snap([LINGERIE_CATEGORY_ID]), sixtyOne)!.text_overrides).not.toHaveProperty("afterdark_line")
+    const sixty = "Psst… our 18+ After Dark collection is in stock now · DM us!"
+    expect([...sixty].length).toBe(60)
+    expect(withLingerieLine(picked("product-1color"), snap([LINGERIE_CATEGORY_ID]), sixty)!.text_overrides.afterdark_line).toBe(sixty)
+  })
+})
+
+describe("lingerieLineProblem", () => {
+  it("no problem when the line is unset, blank or fits", () => {
+    expect(lingerieLineProblem(undefined)).toBeNull()
+    expect(lingerieLineProblem("  ")).toBeNull()
+    expect(lingerieLineProblem(LINE)).toBeNull()
+  })
+
+  it("names the length when the line is too long for the band", () => {
+    expect(lingerieLineProblem("x".repeat(66))).toBe(
+      "STORIES_LINGERIE_LINE is 66 characters; the band fits 60, so lingerie stories show no line",
+    )
   })
 })

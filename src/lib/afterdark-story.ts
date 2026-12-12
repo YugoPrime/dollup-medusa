@@ -169,3 +169,23 @@ export function shouldSkipAfterDarkPublish(
 ): boolean {
   return isAfterDarkSlot(metadata) && !afterDarkEnabled(env)
 }
+
+/**
+ * The plan job's result for the After Dark slot, as the "Plan ready" message
+ * shows it. `error` = the step threw (stock read, slot insert): logged, never
+ * blocks the plan, and said out loud so a missing story is never silent.
+ */
+export type AfterDarkPlanResult = AddAfterDarkSlotResult | { status: "error"; message: string }
+
+export function afterDarkTelegramLine(result: AfterDarkPlanResult): string | null {
+  switch (result.status) {
+    case "added":
+      return `🔒 After Dark story at ${result.time} (${result.colour})`
+    case "sold_out":
+      return "🔒 After Dark story skipped: IS2393 sold out"
+    case "error":
+      return `⚠️ After Dark story not added: ${result.message}`
+    default:
+      return null
+  }
+}

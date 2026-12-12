@@ -1,7 +1,12 @@
 import type { MedusaContainer } from "@medusajs/framework/types"
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 
-import { addAfterDarkSlot, countNeedsSwap, type AddAfterDarkSlotResult } from "../lib/afterdark-story"
+import {
+  addAfterDarkSlot,
+  afterDarkTelegramLine,
+  countNeedsSwap,
+  type AfterDarkPlanResult,
+} from "../lib/afterdark-story"
 import { createAfterDarkStockReader } from "../lib/afterdark-stock"
 import { mauritiusTomorrow } from "../lib/mauritius-date"
 import { resolveFillerForDate } from "../lib/stories-filler"
@@ -20,6 +25,7 @@ import {
   summarizeDispatch,
 } from "../modules/stories-render/cloud/dispatch"
 import { resolveRenderMode } from "../modules/stories-render/cloud/mode"
+import { lingerieLineProblem } from "../modules/stories-render/lingerie-line"
 
 const ADMIN_URL = process.env.ADMIN_URL ?? "https://api.dollupboutique.com/app"
 
@@ -152,7 +158,7 @@ export default async function createTomorrowPlan(
 
   // After Dark story every 2nd day (STORIES_AFTERDARK_FROM). Env-gated, off by
   // default. A failure is logged and never blocks the main plan.
-  let afterDark: AddAfterDarkSlotResult = { status: "off" }
+  let afterDark: AfterDarkPlanResult = { status: "off" }
   try {
     afterDark = await addAfterDarkSlot({
       planId: plan.id,
@@ -171,13 +177,13 @@ export default async function createTomorrowPlan(
   } catch (err) {
     const msg = (err as Error)?.message ?? "addAfterDarkSlot failed"
     logger.error(`[auto-plan] after-dark slot failed for plan ${plan.id}: ${msg}`)
+    afterDark = { status: "error", message: msg }
   }
-  const afterDarkLine =
-    afterDark.status === "added"
-      ? `🔒 After Dark story at ${afterDark.time} (${afterDark.colour})`
-      : afterDark.status === "sold_out"
-        ? "🔒 After Dark story skipped: IS2393 sold out"
-        : null
+  const afterDarkLine = afterDarkTelegramLine(afterDark)
+  // A lingerie line too long for the one-line band is dropped by the picker:
+  // say so every day until the wording is fixed in Coolify.
+  const lingerieProblem = lingerieLineProblem(process.env.STORIES_LINGERIE_LINE)
+  const lingerieLineWarning = lingerieProblem ? `⚠️ ${escapeTelegramHtml(lingerieProblem)}` : null
 
   // Count slots that came back without a product (no eligible match) so the
   // Telegram message can flag exactly how many tiles need manual swap before
@@ -232,7 +238,8 @@ export default async function createTomorrowPlan(
         noProductCount > 0
           ? `🛒 Need manual swap (no eligible product): ${noProductCount}`
           : null,
-        afterDarkLine,
+        afterDarkLine && escapeTelegramHtml(afterDarkLine),
+        lingerieLineWarning,
         "",
         `☁️ Rendering in the cloud: ${summary.sent} sent`,
         summary.failed > 0
@@ -275,7 +282,8 @@ export default async function createTomorrowPlan(
         noProductCount > 0
           ? `🛒 Need manual swap (no eligible product): ${noProductCount}`
           : null,
-        afterDarkLine,
+        afterDarkLine && escapeTelegramHtml(afterDarkLine),
+        lingerieLineWarning,
         "",
         `⏳ Rendering will run on the local CLI next time it polls.`,
         shadowLine,
@@ -314,7 +322,8 @@ export default async function createTomorrowPlan(
     noProductCount > 0
       ? `🛒 Need manual swap (no eligible product): ${noProductCount}`
       : null,
-    afterDarkLine,
+    afterDarkLine && escapeTelegramHtml(afterDarkLine),
+    lingerieLineWarning,
     "",
     `<a href="${ADMIN_URL}/stories/${planDate}">Open in admin</a>`,
   ].filter((l): l is string => l !== null)

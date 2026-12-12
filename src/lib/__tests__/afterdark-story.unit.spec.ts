@@ -1,6 +1,7 @@
 import {
   addAfterDarkSlot,
   afterDarkEnabled,
+  afterDarkTelegramLine,
   chooseAfterDarkColour,
   countNeedsSwap,
   isAfterDarkSlot,
@@ -111,5 +112,18 @@ describe("After Dark slot in the plan", () => {
     expect(shouldSkipAfterDarkPublish(ad, { STORIES_AFTERDARK_FROM: "" })).toBe(true)
     expect(shouldSkipAfterDarkPublish(ad, { STORIES_AFTERDARK_FROM: "2026-12-16" })).toBe(false)
     expect(shouldSkipAfterDarkPublish({}, {})).toBe(false)
+  })
+})
+
+describe("After Dark line in the Plan ready message", () => {
+  it("added, sold out, off, failed", () => {
+    expect(
+      afterDarkTelegramLine({ status: "added", template_slug: "afterdark-dnd-red", slot_id: "s1", time: "21:30", colour: "red" }),
+    ).toBe("🔒 After Dark story at 21:30 (red)")
+    expect(afterDarkTelegramLine({ status: "sold_out" })).toBe("🔒 After Dark story skipped: IS2393 sold out")
+    expect(afterDarkTelegramLine({ status: "off" })).toBeNull()
+    expect(afterDarkTelegramLine({ status: "error", message: "db timeout" })).toBe(
+      "⚠️ After Dark story not added: db timeout",
+    )
   })
 })
