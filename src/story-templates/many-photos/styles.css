@@ -207,3 +207,6 @@ html, body { width: var(--story-w); height: var(--story-h); overflow: hidden; }
   50%      { box-shadow: 0 8px 22px rgba(244, 194, 194, 0.55), 0 8px 18px rgba(43, 43, 43, 0.22); }
 }
 @keyframes arrowSlide { 0%, 100% { transform: translateX(0); } 50% { transform: translateX(14px); } }
+
+/* After Dark band (../_brand/afterdark-line.css): the Shop now chip would peek out above it, so it hides while the band shows. */
+#root:has(> .ad-line > span:not(:empty)) .shop-chip { visibility: hidden; }

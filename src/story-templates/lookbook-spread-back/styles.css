@@ -34,3 +34,7 @@ html, body { width: var(--story-w); height: var(--story-h); overflow: hidden; }
 .sku { font-family: var(--dub-font-body); font-size: 20px; letter-spacing: 4px; color: var(--dub-soft); opacity: .8; }
 .cta { font-family: var(--dub-font-display); font-style: italic; font-weight: 600; font-size: 32px; color: var(--dub-soft); text-shadow: 0 2px 8px rgba(43,43,43,.5); }
 @keyframes rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: translateY(0); } }
+
+/* After Dark band (../_brand/afterdark-line.css): lift the bottom block above it when it shows. */
+.footer { bottom: calc(40px + var(--ad-lift, 0px)); }
+.kick-bottom { bottom: calc(30px + var(--ad-lift, 0px)); }

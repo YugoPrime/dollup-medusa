@@ -23,3 +23,10 @@
   white-space: nowrap;
 }
 .ad-line:has(> span:empty) { display: none; }
+
+/*
+ * On only when the band has text: a template whose bottom block would sit
+ * under the band lifts it by this much in its own styles.css, e.g.
+ * `.lower { bottom: calc(70px + var(--ad-lift, 0px)); }`.
+ */
+#root:has(> .ad-line > span:not(:empty)) { --ad-lift: 104px; }

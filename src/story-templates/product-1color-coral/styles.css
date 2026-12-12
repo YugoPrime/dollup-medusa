@@ -132,3 +132,6 @@ html, body { width: var(--story-w); height: var(--story-h); overflow: hidden; }
   from { opacity: 0; transform: translateY(20px); }
   to   { opacity: 1; transform: translateY(0); }
 }
+
+/* After Dark band (../_brand/afterdark-line.css): lift the bottom block above it when it shows. */
+.scene { padding-bottom: calc(100px + var(--ad-lift, 0px)); }

@@ -44,3 +44,8 @@ html, body { width: var(--story-w); height: var(--story-h); overflow: hidden; }
   background: var(--dub-ink); padding: 16px 30px; border-radius: 99px;
   animation: rise .5s ease-out 2.0s both; }
 @keyframes rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: translateY(0); } }
+
+/* After Dark band (../_brand/afterdark-line.css): lift the bottom block above it when it shows. */
+.cutout-wrap { bottom: calc(210px + var(--ad-lift, 0px)); }
+.meta { bottom: calc(150px + var(--ad-lift, 0px)); }
+.cta { bottom: calc(64px + var(--ad-lift, 0px)); }
