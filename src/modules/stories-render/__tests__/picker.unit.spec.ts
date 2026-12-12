@@ -2302,3 +2302,31 @@ describe("Part 2: a hand-typed tag still counts", () => {
     expect(pickTemplate(s, 0, undefined, { planDate: "2026-12-27" })!.template_slug).not.toMatch(/^party-/)
   })
 })
+
+describe("After Dark line on lingerie (spec 2026-12-13-after-dark-story-design.md)", () => {
+  const LINGERIE = "pcat_01KN5D9SVBWPSN8PB20JJFVDKF"
+  const LINE = "Psst… our 18+ After Dark collection is in stock · DM us"
+  const naughty = snapshot({
+    name: "Lace Babydoll Lingerie",
+    price_mur: 750,
+    variants_in_stock: [color("IS2521", ["front", "back"], { sku: "IS2521-S", sizes: ["S", "M", "L"], color: "red" })],
+    variant_in_stock_count: 1,
+    tags: ["collection30"],
+    category_ids: [LINGERIE],
+  })
+
+  it("Naughty List keeps the advent line until 25 Dec; the line from 26 Dec", () => {
+    const d20 = pickTemplate(naughty, 0, new Map(), { planDate: "2026-12-20", lingerieLine: LINE })!
+    expect(d20.template_slug).toMatch(/^xmas-list/)
+    expect(d20.text_overrides.advent_line).toBeDefined()
+    expect(d20.text_overrides).not.toHaveProperty("afterdark_line")
+    const d26 = pickTemplate(naughty, 0, new Map(), { planDate: "2026-12-26", lingerieLine: LINE })!
+    expect(d26.template_slug).not.toMatch(/^xmas-/)
+    expect(d26.text_overrides.afterdark_line).toBe(LINE)
+  })
+
+  it("no lingerieLine in the context = no line", () => {
+    const d26 = pickTemplate(naughty, 0, new Map(), { planDate: "2026-12-26" })!
+    expect(d26.text_overrides).not.toHaveProperty("afterdark_line")
+  })
+})

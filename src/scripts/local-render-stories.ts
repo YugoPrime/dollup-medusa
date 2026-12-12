@@ -252,6 +252,7 @@ async function runOneSlot(
   const snapshot = (slot.product_snapshot ?? null) as ProductSnapshot | null
   const picked = pickTemplate(snapshot, slot.slot_index, undefined, {
     planDate: planDateOf(slot.scheduled_at),
+    lingerieLine: process.env.STORIES_LINGERIE_LINE,
   })
   if (!picked) {
     logger.error(

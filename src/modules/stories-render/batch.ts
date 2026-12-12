@@ -221,6 +221,7 @@ export function planBatchSlots(
       ? { template_slug: forcedSlug, slot_inputs: {}, text_overrides: {} }
       : pickTemplate(snapshot, slot.slot_index, pickedSoFar, {
           planDate: planDateOf(slot.scheduled_at),
+          lingerieLine: process.env.STORIES_LINGERIE_LINE,
         })
     if (!picked) {
       plans.push({

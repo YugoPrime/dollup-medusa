@@ -19,6 +19,7 @@ import {
   partyLineFor,
   xmasLooksFor,
 } from "./christmas"
+import { withLingerieLine } from "./lingerie-line"
 
 export type PickedRender = {
   template_slug: string
@@ -26,8 +27,11 @@ export type PickedRender = {
   text_overrides: Record<string, string>
 }
 
-/** What pickTemplate knows about the slot beyond the product: its MU plan date. */
-export type PickContext = { planDate?: string }
+/**
+ * What pickTemplate knows about the slot beyond the product: its MU plan date,
+ * and the After Dark line for lingerie (env STORIES_LINGERIE_LINE).
+ */
+export type PickContext = { planDate?: string; lingerieLine?: string }
 
 // new-arrival is intentionally NOT in the rotation pool — it should only fire
 // when the product is actually new (snapshot.is_new_arrival=true). Including
@@ -829,6 +833,20 @@ export function pickTemplate(
   ctx?: PickContext,
 ): PickedRender | null {
   if (!snapshot) return null
+  // Lingerie picks (not the Naughty List) carry the After Dark line.
+  return withLingerieLine(
+    pickTemplateBase(snapshot, slotIndex, pickedSoFar, ctx),
+    snapshot,
+    ctx?.lingerieLine,
+  )
+}
+
+function pickTemplateBase(
+  snapshot: ProductSnapshot,
+  slotIndex: number,
+  pickedSoFar?: Map<string, number>,
+  ctx?: PickContext,
+): PickedRender | null {
   const colors = snapshot.variants_in_stock
   if (colors.length === 0) return null
 
