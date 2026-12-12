@@ -1,8 +1,11 @@
 import {
+  addAfterDarkSlot,
   afterDarkEnabled,
   chooseAfterDarkColour,
+  countNeedsSwap,
   isAfterDarkSlot,
   resolveAfterDarkForDate,
+  shouldSkipAfterDarkPublish,
   stockByColour,
 } from "../afterdark-story"
 
@@ -57,5 +60,56 @@ describe("After Dark story schedule", () => {
     expect(isAfterDarkSlot({ forced_template_slug: "afterdark-dnd-red" })).toBe(true)
     expect(isAfterDarkSlot({ forced_template_slug: "how-to-order" })).toBe(false)
     expect(isAfterDarkSlot(null)).toBe(false)
+  })
+})
+
+describe("After Dark slot in the plan", () => {
+  it("adds the red set on FROM at 21:30 MU", async () => {
+    const add = jest.fn(async () => ({ slot_id: "s1" }))
+    const r = await addAfterDarkSlot({
+      planId: "p",
+      planDate: "2026-12-16",
+      env: { STORIES_AFTERDARK_FROM: "2026-12-16" },
+      readStock: async () => ({ red: 2, black: 1 }),
+      addFillerSlot: add,
+    })
+    expect(r).toEqual({ status: "added", template_slug: "afterdark-dnd-red", slot_id: "s1", time: "21:30", colour: "red" })
+    expect(add).toHaveBeenCalledWith({
+      plan_id: "p",
+      template_slug: "afterdark-dnd-red",
+      scheduled_at: new Date("2026-12-16T21:30:00+04:00"),
+    })
+  })
+
+  it("off day, switch off, sold out, product missing", async () => {
+    const add = jest.fn()
+    const base = { planId: "p", addFillerSlot: add, readStock: async () => ({ red: 1, black: 1 }) }
+    expect(await addAfterDarkSlot({ ...base, planDate: "2026-12-17", env: { STORIES_AFTERDARK_FROM: "2026-12-16" } })).toEqual({ status: "off" })
+    expect(await addAfterDarkSlot({ ...base, planDate: "2026-12-16", env: {} })).toEqual({ status: "off" })
+    expect(
+      await addAfterDarkSlot({ ...base, planDate: "2026-12-16", env: { STORIES_AFTERDARK_FROM: "2026-12-16" }, readStock: async () => ({ red: 0, black: 0 }) }),
+    ).toEqual({ status: "sold_out" })
+    expect(
+      await addAfterDarkSlot({ ...base, planDate: "2026-12-16", env: { STORIES_AFTERDARK_FROM: "2026-12-16" }, readStock: async () => null }),
+    ).toEqual({ status: "sold_out" })
+    expect(add).not.toHaveBeenCalled()
+  })
+
+  it("filler slots never count as needing a swap", () => {
+    expect(
+      countNeedsSwap([
+        { product_id: null, metadata: { forced_template_slug: "afterdark-dnd-red" } },
+        { product_id: null, metadata: { forced_template_slug: "how-to-order" } },
+        { product_id: null, metadata: {} },
+        { product_id: "prod_1" },
+      ]),
+    ).toBe(1)
+  })
+
+  it("a planned After Dark slot does not publish once the switch is off", () => {
+    const ad = { forced_template_slug: "afterdark-dnd-black" }
+    expect(shouldSkipAfterDarkPublish(ad, { STORIES_AFTERDARK_FROM: "" })).toBe(true)
+    expect(shouldSkipAfterDarkPublish(ad, { STORIES_AFTERDARK_FROM: "2026-12-16" })).toBe(false)
+    expect(shouldSkipAfterDarkPublish({}, {})).toBe(false)
   })
 })

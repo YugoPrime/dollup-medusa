@@ -80,7 +80,7 @@ export function chooseAfterDarkColour(
 const COLOUR_KEYS = new Set(["color", "colour"])
 
 export function stockByColour(
-  variants: Array<{ options: Record<string, string>; inventory_quantity: number }>,
+  variants: Array<{ options: Record<string, string | null | undefined>; inventory_quantity: number }>,
 ): AfterDarkStock {
   const stock: AfterDarkStock = { red: 0, black: 0 }
   for (const variant of variants) {
@@ -99,4 +99,73 @@ export function isAfterDarkSlot(metadata: unknown): boolean {
   if (!metadata || typeof metadata !== "object") return false
   const slug = (metadata as Record<string, unknown>).forced_template_slug
   return typeof slug === "string" && slug.startsWith("afterdark-")
+}
+
+/**
+ * True when a slot is a forced-template filler (how-to-order, After Dark…).
+ * Same rule as `readForcedTemplate` in stories-render/batch.ts, kept here so
+ * pure helpers and the stories service don't import the render module.
+ */
+export function hasForcedTemplate(metadata: unknown): boolean {
+  if (!metadata || typeof metadata !== "object") return false
+  const slug = (metadata as Record<string, unknown>).forced_template_slug
+  return typeof slug === "string" && slug.length > 0
+}
+
+export type AddAfterDarkSlotResult =
+  | { status: "off" }
+  | { status: "sold_out" }
+  | {
+      status: "added"
+      template_slug: string
+      slot_id: string
+      time: string
+      colour: AfterDarkColour
+    }
+
+/**
+ * Appends tomorrow's After Dark filler slot when tomorrow is an After Dark day
+ * and IS2393 has a colour in stock. `readStock` returns null when the product
+ * is missing or unpublished (treated as sold out).
+ */
+export async function addAfterDarkSlot(args: {
+  planId: string
+  planDate: string
+  env: Record<string, string | undefined>
+  readStock: () => Promise<AfterDarkStock | null>
+  addFillerSlot: (input: {
+    plan_id: string
+    template_slug: string
+    scheduled_at: Date
+  }) => Promise<{ slot_id: string }>
+}): Promise<AddAfterDarkSlotResult> {
+  const day = resolveAfterDarkForDate(args.planDate, args.env)
+  if (!day) return { status: "off" }
+
+  const stock = await args.readStock()
+  const colour = stock ? chooseAfterDarkColour(day.turn, stock) : null
+  if (!colour) return { status: "sold_out" }
+
+  const template_slug = AFTERDARK_TEMPLATES[colour]
+  const { slot_id } = await args.addFillerSlot({
+    plan_id: args.planId,
+    template_slug,
+    scheduled_at: new Date(`${args.planDate}T${day.scheduledTime}:00+04:00`),
+  })
+  return { status: "added", template_slug, slot_id, time: day.scheduledTime, colour }
+}
+
+/** Slots with no product that need a manual swap; filler slots don't count. */
+export function countNeedsSwap(
+  slots: Array<{ product_id: string | null; metadata?: unknown }>,
+): number {
+  return slots.filter((s) => !s.product_id && !hasForcedTemplate(s.metadata)).length
+}
+
+/** The off switch also stops an After Dark slot that was already planned. */
+export function shouldSkipAfterDarkPublish(
+  metadata: unknown,
+  env: Record<string, string | undefined>,
+): boolean {
+  return isAfterDarkSlot(metadata) && !afterDarkEnabled(env)
 }

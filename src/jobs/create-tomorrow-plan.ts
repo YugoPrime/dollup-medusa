@@ -1,6 +1,8 @@
 import type { MedusaContainer } from "@medusajs/framework/types"
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 
+import { addAfterDarkSlot, countNeedsSwap, type AddAfterDarkSlotResult } from "../lib/afterdark-story"
+import { createAfterDarkStockReader } from "../lib/afterdark-stock"
 import { mauritiusTomorrow } from "../lib/mauritius-date"
 import { resolveFillerForDate } from "../lib/stories-filler"
 import { escapeTelegramHtml, sendTelegram } from "../lib/telegram"
@@ -148,11 +150,41 @@ export default async function createTomorrowPlan(
     }
   }
 
+  // After Dark story every 2nd day (STORIES_AFTERDARK_FROM). Env-gated, off by
+  // default. A failure is logged and never blocks the main plan.
+  let afterDark: AddAfterDarkSlotResult = { status: "off" }
+  try {
+    afterDark = await addAfterDarkSlot({
+      planId: plan.id,
+      planDate,
+      env: process.env,
+      readStock: createAfterDarkStockReader(container),
+      addFillerSlot: (input) => stories.addFillerSlot(input),
+    })
+    if (afterDark.status === "added") {
+      logger.info(
+        `[auto-plan] appended After Dark slot ${afterDark.slot_id} (template=${afterDark.template_slug}, time=${afterDark.time}) to plan ${plan.id}`,
+      )
+    } else if (afterDark.status === "sold_out") {
+      logger.warn(`[auto-plan] After Dark story skipped for ${planDate}: IS2393 sold out or unpublished`)
+    }
+  } catch (err) {
+    const msg = (err as Error)?.message ?? "addAfterDarkSlot failed"
+    logger.error(`[auto-plan] after-dark slot failed for plan ${plan.id}: ${msg}`)
+  }
+  const afterDarkLine =
+    afterDark.status === "added"
+      ? `🔒 After Dark story at ${afterDark.time} (${afterDark.colour})`
+      : afterDark.status === "sold_out"
+        ? "🔒 After Dark story skipped: IS2393 sold out"
+        : null
+
   // Count slots that came back without a product (no eligible match) so the
   // Telegram message can flag exactly how many tiles need manual swap before
-  // tomorrow's publish window opens.
+  // tomorrow's publish window opens. Filler slots (After Dark, how-to-order)
+  // have no product on purpose and don't count.
   const filledSlots = await stories.listStorySlots({ plan_id: plan.id })
-  const noProductCount = filledSlots.filter((s) => !s.product_id).length
+  const noProductCount = countNeedsSwap(filledSlots)
 
   // When STORIES_RENDER_REMOTE_ONLY=true, the Coolify backend container does
   // NOT attempt to render — chrome-headless-shell + ffmpeg are too heavy for
@@ -200,6 +232,7 @@ export default async function createTomorrowPlan(
         noProductCount > 0
           ? `🛒 Need manual swap (no eligible product): ${noProductCount}`
           : null,
+        afterDarkLine,
         "",
         `☁️ Rendering in the cloud: ${summary.sent} sent`,
         summary.failed > 0
@@ -242,6 +275,7 @@ export default async function createTomorrowPlan(
         noProductCount > 0
           ? `🛒 Need manual swap (no eligible product): ${noProductCount}`
           : null,
+        afterDarkLine,
         "",
         `⏳ Rendering will run on the local CLI next time it polls.`,
         shadowLine,
@@ -280,6 +314,7 @@ export default async function createTomorrowPlan(
     noProductCount > 0
       ? `🛒 Need manual swap (no eligible product): ${noProductCount}`
       : null,
+    afterDarkLine,
     "",
     `<a href="${ADMIN_URL}/stories/${planDate}">Open in admin</a>`,
   ].filter((l): l is string => l !== null)
