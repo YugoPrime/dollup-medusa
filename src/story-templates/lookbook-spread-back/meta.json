@@ -12,6 +12,7 @@
     { "id": "headline", "default": "THE LOOK", "max_chars": 24 },
     { "id": "price", "default": "Rs.0", "max_chars": 12 },
     { "id": "sku", "default": "IS0000", "max_chars": 10 },
-    { "id": "size", "default": "Size: S · M · L", "max_chars": 28 }
+    { "id": "size", "default": "Size: S · M · L", "max_chars": 28 },
+    { "id": "afterdark_line", "default": "", "max_chars": 70 }
   ]
 }

@@ -54,6 +54,11 @@
       "id": "footer",
       "default": "DM to ORDER",
       "max_chars": 20
+    },
+    {
+      "id": "afterdark_line",
+      "default": "",
+      "max_chars": 70
     }
   ]
 }
