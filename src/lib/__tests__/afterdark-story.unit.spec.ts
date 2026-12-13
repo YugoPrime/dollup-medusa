@@ -1,6 +1,5 @@
 import {
   addAfterDarkSlot,
-  afterDarkEnabled,
   afterDarkTelegramLine,
   chooseAfterDarkColour,
   countNeedsSwap,
@@ -20,8 +19,6 @@ describe("After Dark story schedule", () => {
     expect(resolveAfterDarkForDate("2026-12-16", env(undefined))).toBeNull()
     expect(resolveAfterDarkForDate("2026-12-16", env(""))).toBeNull()
     expect(resolveAfterDarkForDate("2026-12-16", env("16/12/2026"))).toBeNull()
-    expect(afterDarkEnabled(env(""))).toBe(false)
-    expect(afterDarkEnabled(env("2026-12-16"))).toBe(true)
   })
 
   it("every 2nd day from FROM", () => {
@@ -107,11 +104,27 @@ describe("After Dark slot in the plan", () => {
     ).toBe(1)
   })
 
-  it("a planned After Dark slot does not publish once the switch is off", () => {
+  it("a planned After Dark slot publishes only if its day is still an After Dark day", () => {
     const ad = { forced_template_slug: "afterdark-dnd-black" }
-    expect(shouldSkipAfterDarkPublish(ad, { STORIES_AFTERDARK_FROM: "" })).toBe(true)
-    expect(shouldSkipAfterDarkPublish(ad, { STORIES_AFTERDARK_FROM: "2026-12-16" })).toBe(false)
-    expect(shouldSkipAfterDarkPublish({}, {})).toBe(false)
+    const at = new Date("2026-12-14T21:30:00+04:00")
+    const from = (d: string) => ({ STORIES_AFTERDARK_FROM: d })
+    // switched off
+    expect(shouldSkipAfterDarkPublish(ad, at, from(""))).toBe(true)
+    // unchanged, or moved by an even number of days into the past
+    expect(shouldSkipAfterDarkPublish(ad, at, from("2026-12-14"))).toBe(false)
+    expect(shouldSkipAfterDarkPublish(ad, at, from("2026-12-12"))).toBe(false)
+    // moved to a later start, or by one day: this date is no longer a turn
+    expect(shouldSkipAfterDarkPublish(ad, at, from("2026-12-20"))).toBe(true)
+    expect(shouldSkipAfterDarkPublish(ad, at, from("2026-12-13"))).toBe(true)
+    // the date is read in Mauritius time (00:30 MU on the 15th = the 14th in UTC)
+    expect(
+      shouldSkipAfterDarkPublish(ad, "2026-12-15T00:30:00+04:00", from("2026-12-15")),
+    ).toBe(false)
+    // an After Dark slot with no readable date never auto-posts
+    expect(shouldSkipAfterDarkPublish(ad, "not a date", from("2026-12-14"))).toBe(true)
+    // other slots are never touched
+    expect(shouldSkipAfterDarkPublish({}, at, from(""))).toBe(false)
+    expect(shouldSkipAfterDarkPublish({ forced_template_slug: "how-to-order" }, at, {})).toBe(false)
   })
 })
 

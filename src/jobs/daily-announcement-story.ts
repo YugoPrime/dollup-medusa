@@ -199,10 +199,10 @@ export const config = {
   // costs two reads when there's nothing to do, and hourly means a redeploy,
   // a container restart or a late change to the end date still gets the
   // slots in before the day is out. It also self-heals the one way these
-  // slots can disappear: regeneratePlan deletes every unposted slot and
-  // rebuilds from the plan's category_distribution, so an admin pressing
-  // "Regenerate" drops the announcements (same as it drops the weekly filler)
-  // — the next tick puts back the ones still due (with 2+ times, not one
+  // slots can disappear: regeneratePlan deletes every unposted slot except
+  // the forced-template fillers (weekly how-to-order, After Dark) and rebuilds
+  // from the plan's category_distribution, so an admin pressing "Regenerate"
+  // drops the announcements — the next tick puts back the ones still due (with 2+ times, not one
   // already more than 30 min past). :07 keeps it off the same minute as the
   // other crons.
   schedule: "7 * * * *",
