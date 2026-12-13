@@ -1,0 +1,32 @@
+/*
+ * After Dark band (spec 2026-12-13-after-dark-story-design.md §5.3).
+ * An optional wine band at the foot of a product story, filled only for
+ * lingerie (text override `afterdark_line`, default ""). Empty = hidden.
+ * Linked before each template's styles.css so a template can move it
+ * with its own `.ad-line { bottom: …px }` rule.
+ */
+.ad-line {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 50;
+  margin: 0;
+  padding: 30px 40px;
+  background: #3b0d18;
+  color: #e9d5b5;
+  font-family: "Inter", sans-serif;
+  font-size: 34px;
+  font-weight: 500;
+  line-height: 1.3;
+  text-align: center;
+  white-space: nowrap;
+}
+.ad-line:has(> span:empty) { display: none; }
+
+/*
+ * On only when the band has text: a template whose bottom block would sit
+ * under the band lifts it by this much in its own styles.css, e.g.
+ * `.lower { bottom: calc(70px + var(--ad-lift, 0px)); }`.
+ */
+#root:has(> .ad-line > span:not(:empty)) { --ad-lift: 104px; }

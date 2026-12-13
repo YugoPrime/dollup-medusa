@@ -40,12 +40,15 @@ describe("template-loader", () => {
     // xmas-* (collection30 dresses, 1–25 Dec) added.
     // 2026-12-02: full-screen Christmas dress looks (xmas-frame / -tag / -card,
     // each with a -duo) added.
+    // 2026-12-13: After Dark "Do not disturb" stories (afterdark-dnd-red/-black).
     const slugs = (await listTemplates(TEMPLATES_ROOT)).map((template) => template.slug)
     expect(slugs).toEqual([
       "advent-door",
       "advent-finale",
       "advent-launch",
       "advent-teaser",
+      "afterdark-dnd-black",
+      "afterdark-dnd-red",
       "beach-duo",
       "beach-duo-sunset",
       "beach-postcard",

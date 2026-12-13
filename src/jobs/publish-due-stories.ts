@@ -1,6 +1,7 @@
 import type { MedusaContainer } from "@medusajs/framework/types"
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 
+import { shouldSkipAfterDarkPublish } from "../lib/afterdark-story"
 import { isMetaIgConfigured } from "../lib/meta-ig"
 import {
   publishStorySlot,
@@ -66,6 +67,10 @@ export default async function publishDueStories(
   if (candidates.length === 0) return
 
   for (const slot of candidates) {
+    // After Dark switched off (STORIES_AFTERDARK_FROM emptied) after the slot
+    // was planned: never auto-post it.
+    if (shouldSkipAfterDarkPublish(slot.metadata, process.env)) continue
+
     const render = readRender(slot.metadata)
     if (!render) continue // never auto-publish a slot that hasn't been rendered
 

@@ -53,6 +53,7 @@ export async function POST(req: AuthenticatedMedusaRequest, res: MedusaResponse)
   const snapshot = (slot.product_snapshot ?? null) as ProductSnapshot | null
   const picked = pickTemplate(snapshot, slot.slot_index, undefined, {
     planDate: planDateOf(slot.scheduled_at),
+    lingerieLine: process.env.STORIES_LINGERIE_LINE,
   })
   if (!picked) {
     res.status(400).json({

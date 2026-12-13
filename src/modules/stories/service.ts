@@ -13,6 +13,7 @@ import PublicationLog from "./models/publication-log"
 import StorySettings from "./models/story-settings"
 import { buildSnapshot, type ProductLike } from "./snapshot"
 import { DEFAULT_WEIGHTING, type WeightingConfig } from "./picker-weighting"
+import { slotsToClearOnRegenerate } from "./filler-keep"
 import { activeFocusTag } from "./focus"
 import { chooseSlotProduct } from "./slot-choice"
 import { dropRenderKeysSql, mergeSlotMetadataSql, type JobStateGuard } from "./slot-metadata-sql"
@@ -398,8 +399,10 @@ class StoriesModuleService extends MedusaService({
       excluded.add(id)
     }
 
-    const unpostedSlots = allSlots.filter((s) => !s.posted_at)
-    for (const s of unpostedSlots) await this.deleteStorySlots(s.id)
+    // Keep forced-template fillers (After Dark, how-to-order): they carry no
+    // product, the walker below never re-adds them, and their slot_index sits
+    // above the distribution's range so the refill can't collide with them.
+    for (const s of slotsToClearOnRegenerate(allSlots)) await this.deleteStorySlots(s.id)
 
     type ToFill = { slot_index: number; category_id: string }
     const toFill: ToFill[] = []

@@ -14,6 +14,7 @@
     { "id": "sku", "default": "IS0000", "max_chars": 10 },
     { "id": "size_a", "default": "S · M · L", "max_chars": 22 },
     { "id": "size_b", "default": "S · M · L", "max_chars": 22 },
-    { "id": "footer", "default": "DM to ORDER", "max_chars": 20 }
+    { "id": "footer", "default": "DM to ORDER", "max_chars": 20 },
+    { "id": "afterdark_line", "default": "", "max_chars": 70 }
   ]
 }

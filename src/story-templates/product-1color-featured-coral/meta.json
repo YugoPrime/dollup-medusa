@@ -48,6 +48,11 @@
       "id": "footer_url",
       "default": "dollupboutique.com",
       "max_chars": 32
+    },
+    {
+      "id": "afterdark_line",
+      "default": "",
+      "max_chars": 70
     }
   ]
 }

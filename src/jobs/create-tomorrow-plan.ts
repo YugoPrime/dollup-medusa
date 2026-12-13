@@ -1,6 +1,13 @@
 import type { MedusaContainer } from "@medusajs/framework/types"
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 
+import {
+  addAfterDarkSlot,
+  afterDarkTelegramLine,
+  countNeedsSwap,
+  type AfterDarkPlanResult,
+} from "../lib/afterdark-story"
+import { createAfterDarkStockReader } from "../lib/afterdark-stock"
 import { mauritiusTomorrow } from "../lib/mauritius-date"
 import { resolveFillerForDate } from "../lib/stories-filler"
 import { escapeTelegramHtml, sendTelegram } from "../lib/telegram"
@@ -18,6 +25,7 @@ import {
   summarizeDispatch,
 } from "../modules/stories-render/cloud/dispatch"
 import { resolveRenderMode } from "../modules/stories-render/cloud/mode"
+import { lingerieLineProblem } from "../modules/stories-render/lingerie-line"
 
 const ADMIN_URL = process.env.ADMIN_URL ?? "https://api.dollupboutique.com/app"
 
@@ -148,11 +156,41 @@ export default async function createTomorrowPlan(
     }
   }
 
+  // After Dark story every 2nd day (STORIES_AFTERDARK_FROM). Env-gated, off by
+  // default. A failure is logged and never blocks the main plan.
+  let afterDark: AfterDarkPlanResult = { status: "off" }
+  try {
+    afterDark = await addAfterDarkSlot({
+      planId: plan.id,
+      planDate,
+      env: process.env,
+      readStock: createAfterDarkStockReader(container),
+      addFillerSlot: (input) => stories.addFillerSlot(input),
+    })
+    if (afterDark.status === "added") {
+      logger.info(
+        `[auto-plan] appended After Dark slot ${afterDark.slot_id} (template=${afterDark.template_slug}, time=${afterDark.time}) to plan ${plan.id}`,
+      )
+    } else if (afterDark.status === "sold_out") {
+      logger.warn(`[auto-plan] After Dark story skipped for ${planDate}: IS2393 sold out or unpublished`)
+    }
+  } catch (err) {
+    const msg = (err as Error)?.message ?? "addAfterDarkSlot failed"
+    logger.error(`[auto-plan] after-dark slot failed for plan ${plan.id}: ${msg}`)
+    afterDark = { status: "error", message: msg }
+  }
+  const afterDarkLine = afterDarkTelegramLine(afterDark)
+  // A lingerie line too long for the one-line band is dropped by the picker:
+  // say so every day until the wording is fixed in Coolify.
+  const lingerieProblem = lingerieLineProblem(process.env.STORIES_LINGERIE_LINE)
+  const lingerieLineWarning = lingerieProblem ? `⚠️ ${escapeTelegramHtml(lingerieProblem)}` : null
+
   // Count slots that came back without a product (no eligible match) so the
   // Telegram message can flag exactly how many tiles need manual swap before
-  // tomorrow's publish window opens.
+  // tomorrow's publish window opens. Filler slots (After Dark, how-to-order)
+  // have no product on purpose and don't count.
   const filledSlots = await stories.listStorySlots({ plan_id: plan.id })
-  const noProductCount = filledSlots.filter((s) => !s.product_id).length
+  const noProductCount = countNeedsSwap(filledSlots)
 
   // When STORIES_RENDER_REMOTE_ONLY=true, the Coolify backend container does
   // NOT attempt to render — chrome-headless-shell + ffmpeg are too heavy for
@@ -200,6 +238,8 @@ export default async function createTomorrowPlan(
         noProductCount > 0
           ? `🛒 Need manual swap (no eligible product): ${noProductCount}`
           : null,
+        afterDarkLine && escapeTelegramHtml(afterDarkLine),
+        lingerieLineWarning,
         "",
         `☁️ Rendering in the cloud: ${summary.sent} sent`,
         summary.failed > 0
@@ -242,6 +282,8 @@ export default async function createTomorrowPlan(
         noProductCount > 0
           ? `🛒 Need manual swap (no eligible product): ${noProductCount}`
           : null,
+        afterDarkLine && escapeTelegramHtml(afterDarkLine),
+        lingerieLineWarning,
         "",
         `⏳ Rendering will run on the local CLI next time it polls.`,
         shadowLine,
@@ -280,6 +322,8 @@ export default async function createTomorrowPlan(
     noProductCount > 0
       ? `🛒 Need manual swap (no eligible product): ${noProductCount}`
       : null,
+    afterDarkLine && escapeTelegramHtml(afterDarkLine),
+    lingerieLineWarning,
     "",
     `<a href="${ADMIN_URL}/stories/${planDate}">Open in admin</a>`,
   ].filter((l): l is string => l !== null)

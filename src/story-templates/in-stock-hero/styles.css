@@ -77,3 +77,6 @@ html, body { width: var(--story-w); height: var(--story-h); overflow: hidden; ba
   to { transform: scale(1); }
 }
 
+
+/* After Dark band (../_brand/afterdark-line.css): lift the bottom block above it when it shows. */
+.scene { padding-bottom: calc(80px + var(--ad-lift, 0px)); }

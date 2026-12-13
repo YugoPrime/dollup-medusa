@@ -35,3 +35,6 @@ html, body { width: var(--story-w); height: var(--story-h); overflow: hidden; }
 .r-footer { font-family: var(--dub-font-display); font-style: italic; font-size: 30px; text-align: center; color: var(--dub-ink); }
 .r-cta { margin-top: auto; text-align: center; font-family: var(--dub-font-body); font-weight: 800;
   font-size: 28px; letter-spacing: 2px; color: var(--dub-ink); border-top: 3px dashed var(--dub-ink); padding-top: 18px; }
+
+/* After Dark band (../_brand/afterdark-line.css): lift the bottom block above it when it shows. */
+.receipt { margin-bottom: calc(60px + var(--ad-lift, 0px)); }
