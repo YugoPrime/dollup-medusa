@@ -37,7 +37,7 @@ function toRules(rules: RawRule[] | null | undefined): RuleSnapshot[] {
   }))
 }
 
-function makeDeps(container: MedusaContainer): EnsureDeps {
+export function websiteSundayDeps(container: MedusaContainer): EnsureDeps {
   const promotions = container.resolve(Modules.PROMOTION)
   const products = container.resolve(Modules.PRODUCT)
   return {
@@ -121,7 +121,7 @@ export default async function websiteSundayWindow(container: MedusaContainer): P
   const logger = container.resolve(ContainerRegistrationKeys.LOGGER)
   const nowMs = Date.now()
   try {
-    const res = await ensureWebsiteSunday(makeDeps(container), process.env, nowMs)
+    const res = await ensureWebsiteSunday(websiteSundayDeps(container), process.env, nowMs)
     if (res.status === "off") {
       logger.info("[website-sunday] off (WEBSITE_SUNDAY_FROM empty or not a Sunday)")
       return
