@@ -17,7 +17,6 @@ export default function OrderPlacedRodriguesPostagePreview() {
             "https://cdn.dollupboutique.com/dollup-media/sample/cotton-wrap-blouse.jpg",
         },
       ]}
-      subtotal={1190}
       shippingTotal={100}
       total={1290}
       shippingAddress={{

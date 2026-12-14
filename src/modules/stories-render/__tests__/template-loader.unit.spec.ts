@@ -41,6 +41,7 @@ describe("template-loader", () => {
     // 2026-12-02: full-screen Christmas dress looks (xmas-frame / -tag / -card,
     // each with a -duo) added.
     // 2026-12-13: After Dark "Do not disturb" stories (afterdark-dnd-red/-black).
+    // 2026-12-14: Website Sunday story (website-sunday), every Sunday 09:00.
     const slugs = (await listTemplates(TEMPLATES_ROOT)).map((template) => template.slug)
     expect(slugs).toEqual([
       "advent-door",
@@ -101,6 +102,7 @@ describe("template-loader", () => {
       "receipt-tag-1color",
       "split-thirds-editorial",
       "swipe-through-2color",
+      "website-sunday",
       "xmas-bauble",
       "xmas-bauble-cream",
       "xmas-card",

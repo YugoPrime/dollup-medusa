@@ -17,7 +17,6 @@ export default function OrderPlacedExpressPostagePreview() {
             "https://cdn.dollupboutique.com/dollup-media/sample/satin-slip.jpg",
         },
       ]}
-      subtotal={2290}
       shippingTotal={110}
       total={2400}
       shippingAddress={{

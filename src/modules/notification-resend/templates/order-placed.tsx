@@ -9,6 +9,7 @@ import {
   StatRow,
   formatMur,
 } from "./_layout"
+import { orderTotalsRows } from "../../../lib/order-totals"
 import { shopBreakActive, shopBreakResumesLabel } from "../../../lib/shop-break"
 
 export type OrderPlacedEmailData = {
@@ -21,7 +22,6 @@ export type OrderPlacedEmailData = {
     unit_price: number
     thumbnail?: string | null
   }>
-  subtotal: number
   shippingTotal: number
   total: number
   shippingAddress: {
@@ -83,13 +83,15 @@ export default function OrderPlacedEmail(data: OrderPlacedEmailData) {
     customerFirstName,
     displayId,
     items,
-    subtotal,
     shippingTotal,
     total,
     shippingAddress,
     deliveryMethod,
     shippingMethodLabel,
   } = data
+  // Listed subtotal, then what promotions / rewards took off, so the rows add
+  // up to the total (Website Sunday spec 2026-12-14 §5).
+  const rows = orderTotalsRows(items, shippingTotal, total)
   const methodLabel = displayDeliveryLabel(shippingMethodLabel, deliveryMethod)
   const isPickup = isPickupMethod(shippingMethodLabel, deliveryMethod)
   const isPostage = isPostageMethod(shippingMethodLabel, deliveryMethod)
@@ -228,7 +230,10 @@ export default function OrderPlacedEmail(data: OrderPlacedEmailData) {
       </Section>
 
       <Section style={{ padding: "16px 0 0 0" }}>
-        <StatRow label="Subtotal" value={formatMur(subtotal)} />
+        <StatRow label="Subtotal" value={formatMur(rows.subtotal)} />
+        {rows.discount > 0 ? (
+          <StatRow label="Discount" value={`-${formatMur(rows.discount)}`} />
+        ) : null}
         <StatRow
           label="Delivery"
           value={shippingTotal > 0 ? formatMur(shippingTotal) : "Free"}
