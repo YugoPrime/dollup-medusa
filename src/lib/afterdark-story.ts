@@ -5,9 +5,13 @@
  * Configuration is env-var-driven, like the weekly filler (stories-filler.ts):
  *   STORIES_AFTERDARK_FROM — YYYY-MM-DD Mauritius date of the first story.
  *                            Empty/missing/invalid = off. Runs on FROM,
- *                            FROM+2, FROM+4…
+ *                            FROM+2, FROM+4… Emptying or moving it also
+ *                            cancels a story already planned for a date
+ *                            that is no longer an After Dark day.
  *   STORIES_AFTERDARK_TIME — HH:mm scheduled time (default "21:30")
  */
+
+import { mauritiusToday } from "./mauritius-date"
 
 export type AfterDarkColour = "red" | "black"
 export type AfterDarkStock = Record<AfterDarkColour, number>
@@ -42,10 +46,6 @@ function isoDateToUtcMs(raw: string | undefined): number | null {
     return null
   }
   return ms
-}
-
-export function afterDarkEnabled(env: Record<string, string | undefined>): boolean {
-  return isoDateToUtcMs(env.STORIES_AFTERDARK_FROM) != null
 }
 
 export function resolveAfterDarkForDate(
@@ -162,12 +162,22 @@ export function countNeedsSwap(
   return slots.filter((s) => !s.product_id && !hasForcedTemplate(s.metadata)).length
 }
 
-/** The off switch also stops an After Dark slot that was already planned. */
+/**
+ * A planned After Dark slot posts only while its Mauritius date is still an
+ * After Dark day under the current env. Emptying STORIES_AFTERDARK_FROM,
+ * moving it later or shifting it by a day cancels a story already planned.
+ * A slot whose date can't be read never auto-posts.
+ */
 export function shouldSkipAfterDarkPublish(
   metadata: unknown,
+  scheduledAt: unknown,
   env: Record<string, string | undefined>,
 ): boolean {
-  return isAfterDarkSlot(metadata) && !afterDarkEnabled(env)
+  if (!isAfterDarkSlot(metadata)) return false
+  if (!(scheduledAt instanceof Date) && typeof scheduledAt !== "string") return true
+  const at = new Date(scheduledAt)
+  if (!Number.isFinite(at.getTime())) return true
+  return resolveAfterDarkForDate(mauritiusToday(at), env) == null
 }
 
 /**
