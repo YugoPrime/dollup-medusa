@@ -8,6 +8,7 @@ import {
   type AfterDarkPlanResult,
 } from "../lib/afterdark-story"
 import { createAfterDarkStockReader } from "../lib/afterdark-stock"
+import { addSundayStorySlot, sundayTelegramLine, type SundayPlanResult } from "../lib/sunday-story"
 import { mauritiusTomorrow } from "../lib/mauritius-date"
 import { resolveFillerForDate } from "../lib/stories-filler"
 import { escapeTelegramHtml, sendTelegram } from "../lib/telegram"
@@ -180,6 +181,28 @@ export default async function createTomorrowPlan(
     afterDark = { status: "error", message: msg }
   }
   const afterDarkLine = afterDarkTelegramLine(afterDark)
+
+  // Website Sunday story every Sunday morning (WEBSITE_SUNDAY_FROM, the same
+  // switch as the 10% itself). A failure is logged and never blocks the plan.
+  let sundayStory: SundayPlanResult = { status: "off" }
+  try {
+    sundayStory = await addSundayStorySlot({
+      planId: plan.id,
+      planDate,
+      env: process.env,
+      addFillerSlot: (input) => stories.addFillerSlot(input),
+    })
+    if (sundayStory.status === "added") {
+      logger.info(
+        `[auto-plan] appended Website Sunday slot ${sundayStory.slot_id} (time=${sundayStory.time}) to plan ${plan.id}`,
+      )
+    }
+  } catch (err) {
+    const msg = (err as Error)?.message ?? "addSundayStorySlot failed"
+    logger.error(`[auto-plan] website-sunday slot failed for plan ${plan.id}: ${msg}`)
+    sundayStory = { status: "error", message: msg }
+  }
+  const sundayLine = sundayTelegramLine(sundayStory)
   // A lingerie line too long for the one-line band is dropped by the picker:
   // say so every day until the wording is fixed in Coolify.
   const lingerieProblem = lingerieLineProblem(process.env.STORIES_LINGERIE_LINE)
@@ -239,6 +262,7 @@ export default async function createTomorrowPlan(
           ? `🛒 Need manual swap (no eligible product): ${noProductCount}`
           : null,
         afterDarkLine && escapeTelegramHtml(afterDarkLine),
+        sundayLine && escapeTelegramHtml(sundayLine),
         lingerieLineWarning,
         "",
         `☁️ Rendering in the cloud: ${summary.sent} sent`,
@@ -283,6 +307,7 @@ export default async function createTomorrowPlan(
           ? `🛒 Need manual swap (no eligible product): ${noProductCount}`
           : null,
         afterDarkLine && escapeTelegramHtml(afterDarkLine),
+        sundayLine && escapeTelegramHtml(sundayLine),
         lingerieLineWarning,
         "",
         `⏳ Rendering will run on the local CLI next time it polls.`,
