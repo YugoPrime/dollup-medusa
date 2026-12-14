@@ -1,0 +1,29 @@
+/* Website Sunday · look 1 "Champagne ticket" (Rahvi 14 Dec 2026). */
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html, body { width: var(--story-w); height: var(--story-h); overflow: hidden; }
+.ws-canvas { width: var(--story-w); height: var(--story-h); position: relative; overflow: hidden; background: var(--dub-cream); color: var(--dub-ink); font-family: var(--dub-font-body); display: flex; flex-direction: column; align-items: center; padding: 150px 96px 210px; }
+
+.ws-brand { font-family: var(--dub-font-display); font-size: 46px; font-weight: 500; letter-spacing: 2px; animation: ws-fade .6s ease-out both; }
+.ws-line { width: 220px; height: 3px; background: var(--dub-gold); margin-top: 28px; transform-origin: left center; animation: ws-draw 1.6s cubic-bezier(.6,0,.2,1) .4s both; }
+
+.ws-kick { margin-top: 120px; font-size: 40px; font-weight: 500; color: #8a6d3b; letter-spacing: 1px; animation: ws-rise 1.1s cubic-bezier(.2,.7,.2,1) .5s both; }
+.ws-title { margin-top: 18px; font-family: var(--dub-font-display); font-weight: 500; font-size: 150px; line-height: 1.02; text-align: center; animation: ws-rise 1.1s cubic-bezier(.2,.7,.2,1) .7s both; }
+.ws-title em { color: #a8864a; font-style: italic; font-weight: 500; }
+
+.ws-ticket { position: relative; overflow: hidden; margin-top: 90px; width: 760px; padding: 64px 40px 72px; border: 3px solid var(--dub-gold); border-radius: 48px; background: var(--dub-soft); display: flex; flex-direction: column; align-items: center; animation: ws-rise 1.1s cubic-bezier(.2,.7,.2,1) 1s both; }
+.ws-sheen { position: absolute; top: 0; bottom: 0; left: 0; width: 160px; background: rgba(255,255,255,.7); transform: translateX(-120%) skewX(-18deg); animation: ws-sheen 1.8s ease-in-out 2.4s both; }
+.ws-pct { position: relative; font-family: var(--dub-font-display); font-weight: 700; font-size: 300px; line-height: .95; }
+.ws-off { position: relative; margin-top: 18px; font-size: 52px; font-weight: 500; }
+
+.ws-foot { margin-top: auto; display: flex; flex-direction: column; align-items: center; gap: 18px; animation: ws-fade .8s ease-out 1.6s both; }
+.ws-on { font-size: 40px; color: #5a4a3a; }
+.ws-url { font-family: var(--dub-font-display); font-size: 72px; font-weight: 700; }
+.ws-small { margin-top: 10px; font-size: 30px; color: #6b5a48; }
+
+.ws-dust { position: absolute; width: var(--s); height: var(--s); border-radius: 50%; background: var(--dub-gold); opacity: 0; animation: ws-dust 4.5s linear .6s both; }
+
+@keyframes ws-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes ws-draw { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@keyframes ws-rise { from { opacity: 0; transform: translateY(40px); } to { opacity: 1; transform: none; } }
+@keyframes ws-sheen { from { transform: translateX(-120%) skewX(-18deg); } to { transform: translateX(560%) skewX(-18deg); } }
+@keyframes ws-dust { 0% { opacity: 0; transform: translateY(0); } 20% { opacity: .9; } 100% { opacity: 0; transform: translateY(-260px); } }

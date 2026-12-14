@@ -7,7 +7,7 @@ import path from "node:path"
 // product template without it would quietly lose the line: this test fails.
 const ROOT = path.resolve(__dirname, "../../../story-templates")
 const EXCLUDED_PREFIXES = ["_", "advent-", "xmas-", "beach-", "party-", "afterdark-"]
-const EXCLUDED = new Set(["how-to-order", "customer-review"])
+const EXCLUDED = new Set(["how-to-order", "customer-review", "website-sunday"])
 const ELEMENT = '<p class="ad-line"><span data-hf-text="afterdark_line"></span></p>'
 
 const slugs = fs
