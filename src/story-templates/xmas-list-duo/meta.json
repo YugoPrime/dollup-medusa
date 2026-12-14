@@ -58,6 +58,11 @@
       "id": "advent_line",
       "default": "Advent door 5 is open today on dollupboutique.com",
       "max_chars": 60
+    },
+    {
+      "id": "afterdark_line",
+      "default": "",
+      "max_chars": 70
     }
   ]
 }

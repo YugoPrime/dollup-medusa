@@ -833,7 +833,7 @@ export function pickTemplate(
   ctx?: PickContext,
 ): PickedRender | null {
   if (!snapshot) return null
-  // Lingerie picks (not the Naughty List) carry the After Dark line.
+  // Lingerie picks (Naughty List included) carry the After Dark line.
   return withLingerieLine(
     pickTemplateBase(snapshot, slotIndex, pickedSoFar, ctx),
     snapshot,
