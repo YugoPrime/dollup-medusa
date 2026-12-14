@@ -1,6 +1,7 @@
 import {
   adjustmentUpserts,
   hasFractionalSundayDiscount,
+  roundCartSundayDiscounts,
   roundSundayAdjustments,
   toRoundItems,
   type RoundItem,
@@ -138,5 +139,44 @@ describe("toRoundItems (cart from the cart module, amounts as BigNumber-likes)",
     expect(toRoundItems(cart)).toEqual([
       { id: "li_1", subtotal: 650, adjustments: [{ id: "a", code: "WEBSITE-SUNDAY", amount: 65 }] },
     ])
+  })
+})
+
+describe("roundCartSundayDiscounts (the hook body: never breaks the cart)", () => {
+  const cart = {
+    id: "cart_1",
+    items: [{ id: "li_1", unit_price: 975, quantity: 1, adjustments: [{ id: "a", code: "WEBSITE-SUNDAY", amount: 97.5 }] }],
+  }
+
+  it("writes the rounded adjustments", async () => {
+    const sets: unknown[] = []
+    await roundCartSundayDiscounts("cart_1", {
+      retrieveCart: async () => cart,
+      setLineItemAdjustments: async (id, data) => { sets.push([id, data]) },
+      onError: () => { throw new Error("should not be called") },
+    })
+    expect(sets).toEqual([["cart_1", [{ id: "a", item_id: "li_1", amount: 98 }]]])
+  })
+
+  it("writes nothing when nothing needs rounding", async () => {
+    let called = false
+    await roundCartSundayDiscounts("cart_1", {
+      retrieveCart: async () => ({ id: "cart_1", items: [] }),
+      setLineItemAdjustments: async () => { called = true },
+      onError: () => undefined,
+    })
+    expect(called).toBe(false)
+  })
+
+  it("a failure is reported, never thrown (add-to-bag and checkout keep working)", async () => {
+    const errors: string[] = []
+    await expect(
+      roundCartSundayDiscounts("cart_1", {
+        retrieveCart: async () => cart,
+        setLineItemAdjustments: async () => { throw new Error("db down") },
+        onError: (e) => { errors.push((e as Error).message) },
+      }),
+    ).resolves.toBeUndefined()
+    expect(errors).toEqual(["db down"])
   })
 })

@@ -97,3 +97,32 @@ export function toRoundItems(cart: CartLike): RoundItem[] {
     })),
   }))
 }
+
+/**
+ * The refresh hook's body. Rounding is cosmetic next to a working cart: any
+ * failure is handed to onError (log + Telegram) and never thrown, so
+ * add-to-bag, cart updates and checkout keep working. The completion check
+ * in complete-cart-validate-hook.ts still flags an order left with cents.
+ */
+export async function roundCartSundayDiscounts(
+  cartId: string,
+  deps: {
+    retrieveCart(id: string): Promise<CartLike & { id: string }>
+    setLineItemAdjustments(cartId: string, data: { id: string; item_id: string; amount?: number }[]): Promise<unknown>
+    onError(err: unknown): void | Promise<void>
+  },
+): Promise<void> {
+  try {
+    const cart = await deps.retrieveCart(cartId)
+    const items = toRoundItems(cart)
+    const updates = roundSundayAdjustments(items)
+    if (!updates.length) return
+    await deps.setLineItemAdjustments(cart.id, adjustmentUpserts(items, updates))
+  } catch (err) {
+    try {
+      await deps.onError(err)
+    } catch {
+      // reporting must not break the cart either
+    }
+  }
+}

@@ -215,11 +215,15 @@ export async function ensureWebsiteSunday(deps: EnsureDeps, env: Env, nowMs: num
   }
 
   // Rules and discount are never rewritten by the job: a difference means
-  // someone changed them in the admin on purpose or by mistake. Say so.
-  const problems: string[] = []
+  // someone changed them in the admin. A lost website-only rule fails CLOSED
+  // (DM, pre-order and mystery-box carts must never get the 10%): the
+  // promotion goes inactive and stays so until the rule is fixed. A changed
+  // discount is only reported.
   if (!sameRules(promo.rules, desiredRules())) {
-    problems.push("promotion rules differ from the website-only rule")
+    if (promo.status !== "inactive") await deps.updatePromotion(promo.id, { status: "inactive" })
+    return { status: "drift", sunday, problems: ["promotion rules differ from the website-only rule: promotion set inactive"] }
   }
+  const problems: string[] = []
   const want = desiredApplicationMethod(toys)
   const am = promo.application_method
   if (
@@ -232,7 +236,11 @@ export async function ensureWebsiteSunday(deps: EnsureDeps, env: Env, nowMs: num
   ) {
     problems.push(`promotion discount differs from ${WEBSITE_SUNDAY_PERCENT}% off items, toys left out`)
   }
-  if (problems.length) return { status: "drift", sunday, problems }
+  if (problems.length) {
+    // Still tie it to its Sunday window: an unlinked promotion runs every day.
+    if (promo.campaign_id !== campaign.id) await deps.updatePromotion(promo.id, { campaign_id: campaign.id })
+    return { status: "drift", sunday, problems }
+  }
 
   if (promo.campaign_id !== campaign.id) {
     await deps.updatePromotion(promo.id, { campaign_id: campaign.id })
@@ -243,4 +251,38 @@ export async function ensureWebsiteSunday(deps: EnsureDeps, env: Env, nowMs: num
     changed.push("promotion activated")
   }
   return { status: "ok", sunday, changed }
+}
+
+// ---------- alerts (job → Telegram) ----------
+
+export type WebsiteSundayAlert = { kind: "invalid-from" | "drift" | "saturday"; text: string }
+
+/**
+ * What the hourly job should say out loud (spec §2): a mistyped switch that
+ * silently turns the offer off, a hand-changed promotion, and the Saturday
+ * safety net (tomorrow's window must be set).
+ */
+export function websiteSundayAlerts(env: Env, res: EnsureResult, nowMs: number): WebsiteSundayAlert[] {
+  const alerts: WebsiteSundayAlert[] = []
+  const raw = env.WEBSITE_SUNDAY_FROM?.trim() ?? ""
+  const from = websiteSundayFrom(env)
+  if (raw !== "" && from == null) {
+    alerts.push({
+      kind: "invalid-from",
+      text: `WEBSITE_SUNDAY_FROM="${raw}" is not a Sunday date (YYYY-MM-DD): Website Sunday is OFF, but the website may still advertise it.`,
+    })
+  }
+  if (res.status === "drift") {
+    alerts.push({ kind: "drift", text: res.problems.join("\n") })
+  }
+  const muDayMs = Math.floor((nowMs + MU_OFFSET_MS) / DAY_MS) * DAY_MS
+  const isSaturday = new Date(muDayMs).getUTCDay() === 6
+  if (isSaturday && from != null) {
+    const tomorrow = utcMsToIsoDate(muDayMs + DAY_MS)
+    const setForTomorrow = res.status === "ok" && res.sunday === tomorrow
+    if (tomorrow >= from && !setForTomorrow) {
+      alerts.push({ kind: "saturday", text: `Tomorrow (${tomorrow}) the 10% is NOT set: check WEBSITE-SUNDAY in the Medusa admin.` })
+    }
+  }
+  return alerts
 }

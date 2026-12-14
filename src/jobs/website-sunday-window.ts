@@ -5,6 +5,7 @@ import {
   WEBSITE_SUNDAY_CAMPAIGN,
   WEBSITE_SUNDAY_CODE,
   ensureWebsiteSunday,
+  websiteSundayAlerts,
   type EnsureDeps,
   type PromoSnapshot,
   type RuleSnapshot,
@@ -122,21 +123,22 @@ export default async function websiteSundayWindow(container: MedusaContainer): P
   const nowMs = Date.now()
   try {
     const res = await ensureWebsiteSunday(websiteSundayDeps(container), process.env, nowMs)
-    if (res.status === "off") {
-      logger.info("[website-sunday] off (WEBSITE_SUNDAY_FROM empty or not a Sunday)")
-      return
-    }
-    if (res.status === "drift") {
-      logger.warn(`[website-sunday] drift for ${res.sunday}: ${res.problems.join("; ")}`)
+    if (res.status === "off") logger.info("[website-sunday] off (WEBSITE_SUNDAY_FROM empty or not a Sunday)")
+    else if (res.status === "drift") logger.warn(`[website-sunday] drift for ${res.sunday}: ${res.problems.join("; ")}`)
+    else if (res.changed.length) logger.info(`[website-sunday] ${res.sunday}: ${res.changed.join(", ")}`)
+
+    const TITLES = {
+      "invalid-from": "Website Sunday switch is mistyped",
+      drift: "Website Sunday promotion was changed by hand",
+      saturday: "Website Sunday is not set for tomorrow",
+    } as const
+    for (const alert of websiteSundayAlerts(process.env, res, nowMs)) {
+      logger.warn(`[website-sunday] ${alert.kind}: ${alert.text}`)
       await alertOnce(
-        "drift",
+        alert.kind,
         nowMs,
-        `⚠️ <b>Website Sunday promotion was changed by hand</b>\n${escapeTelegramHtml(res.problems.join("\n"))}\n\nNext Sunday: ${escapeTelegramHtml(res.sunday)}. Check ${WEBSITE_SUNDAY_CODE} in the Medusa admin.`,
+        `⚠️ <b>${TITLES[alert.kind]}</b>\n${escapeTelegramHtml(alert.text)}\n\nPromotion: ${WEBSITE_SUNDAY_CODE} in the Medusa admin.`,
       )
-      return
-    }
-    if (res.changed.length) {
-      logger.info(`[website-sunday] ${res.sunday}: ${res.changed.join(", ")}`)
     }
   } catch (err) {
     const msg = (err as Error)?.message ?? String(err)

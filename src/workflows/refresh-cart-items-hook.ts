@@ -1,10 +1,7 @@
 import { refreshCartItemsWorkflow } from "@medusajs/medusa/core-flows"
-import { Modules } from "@medusajs/framework/utils"
-import {
-  adjustmentUpserts,
-  roundSundayAdjustments,
-  toRoundItems,
-} from "../lib/website-sunday-rounding"
+import { ContainerRegistrationKeys, Modules } from "@medusajs/framework/utils"
+import { escapeTelegramHtml, sendTelegram } from "../lib/telegram"
+import { roundCartSundayDiscounts } from "../lib/website-sunday-rounding"
 
 // Medusa allows a single handler per workflow hook: anything else that needs
 // this hook must share this registration.
@@ -19,12 +16,14 @@ import {
 refreshCartItemsWorkflow.hooks.beforeRefreshingPaymentCollection(
   async ({ input }, { container }) => {
     const cartModule = container.resolve(Modules.CART)
-    const cart = await cartModule.retrieveCart(input.cart_id, {
-      relations: ["items", "items.adjustments"],
+    await roundCartSundayDiscounts(input.cart_id, {
+      retrieveCart: (id) => cartModule.retrieveCart(id, { relations: ["items", "items.adjustments"] }),
+      setLineItemAdjustments: (id, data) => cartModule.setLineItemAdjustments(id, data),
+      onError: async (err) => {
+        const msg = (err as Error)?.message ?? String(err)
+        container.resolve(ContainerRegistrationKeys.LOGGER).error(`[website-sunday] rounding failed for cart ${input.cart_id}: ${msg}`)
+        await sendTelegram(`⚠️ <b>Website Sunday rounding failed</b>\nCart ${escapeTelegramHtml(input.cart_id)}: ${escapeTelegramHtml(msg)}\nThe cart still works; its total may show cents.`)
+      },
     })
-    const items = toRoundItems(cart)
-    const updates = roundSundayAdjustments(items)
-    if (!updates.length) return
-    await cartModule.setLineItemAdjustments(cart.id, adjustmentUpserts(items, updates))
   },
 )

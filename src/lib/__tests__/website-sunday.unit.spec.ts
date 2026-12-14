@@ -8,6 +8,7 @@ import {
   type CampaignSnapshot,
   type EnsureDeps,
   type PromoSnapshot,
+  websiteSundayAlerts,
 } from "../website-sunday"
 
 const TOYS = "pcat_toys"
@@ -178,17 +179,42 @@ describe("ensureWebsiteSunday", () => {
     expect(calls).toEqual([])
   })
 
-  it("never rewrites drifted rules: reports drift instead", async () => {
+  it("fails closed when the website-only rule is gone: sets the promotion inactive (DM orders must never get 10%)", async () => {
     const { deps, calls } = fakeDeps({
       campaign: { id: "camp_1", starts_at: "2026-12-26T20:00:00.000Z", ends_at: "2026-12-27T19:59:59.000Z" },
       promo: goodPromo({ rules: [] }),
     })
     const res = await ensureWebsiteSunday(deps, on, MONDAY)
+    expect(res).toEqual({
+      status: "drift",
+      sunday: "2026-12-27",
+      problems: ["promotion rules differ from the website-only rule: promotion set inactive"],
+    })
+    expect(calls).toEqual(['updatePromotion:promo_1:{"status":"inactive"}'])
+  })
+
+  it("stays inactive while the website-only rule is still wrong (never re-activated)", async () => {
+    const { deps, calls } = fakeDeps({
+      campaign: { id: "camp_1", starts_at: "2026-12-26T20:00:00.000Z", ends_at: "2026-12-27T19:59:59.000Z" },
+      promo: goodPromo({ rules: [], status: "inactive" }),
+    })
+    const res = await ensureWebsiteSunday(deps, on, MONDAY)
     expect(res.status).toBe("drift")
-    if (res.status !== "drift") throw new Error("unreachable")
-    expect(res.sunday).toBe("2026-12-27")
-    expect(res.problems).toEqual(["promotion rules differ from the website-only rule"])
     expect(calls).toEqual([])
+  })
+
+  it("a changed discount is reported, and an unlinked promotion is still tied to its Sunday window", async () => {
+    const { deps, calls } = fakeDeps({
+      campaign: { id: "camp_1", starts_at: "2026-12-26T20:00:00.000Z", ends_at: "2026-12-27T19:59:59.000Z" },
+      promo: goodPromo({ campaign_id: null, application_method: { ...RIGHT_METHOD, value: 20 } }),
+    })
+    const res = await ensureWebsiteSunday(deps, on, MONDAY)
+    expect(res).toEqual({
+      status: "drift",
+      sunday: "2026-12-27",
+      problems: ["promotion discount differs from 10% off items, toys left out"],
+    })
+    expect(calls).toEqual(['updatePromotion:promo_1:{"campaign_id":"camp_1"}'])
   })
 
   it("reports drift when the discount method changed (e.g. 20% or toys included)", async () => {
@@ -212,5 +238,42 @@ describe("ensureWebsiteSunday", () => {
     const res = await ensureWebsiteSunday(deps, on, MONDAY)
     expect(res).toEqual({ status: "ok", sunday: "2026-12-27", changed: ["promotion linked to campaign"] })
     expect(calls).toEqual(['updatePromotion:promo_1:{"campaign_id":"camp_1"}'])
+  })
+})
+
+describe("websiteSundayAlerts (job → Telegram)", () => {
+  const SAT = Date.parse("2026-12-26T08:00:00Z") // Sat 26 Dec 12:00 MU
+  const ok27 = { status: "ok" as const, sunday: "2026-12-27", changed: [] }
+
+  it("a non-empty but invalid WEBSITE_SUNDAY_FROM says the offer is OFF", () => {
+    expect(websiteSundayAlerts({ WEBSITE_SUNDAY_FROM: "20/12/2026" }, { status: "off" }, MONDAY).map((a) => a.kind)).toEqual([
+      "invalid-from",
+    ])
+    expect(websiteSundayAlerts({ WEBSITE_SUNDAY_FROM: "2026-12-19" }, { status: "off" }, MONDAY).map((a) => a.kind)).toEqual([
+      "invalid-from",
+    ])
+  })
+  it("an empty switch is a deliberate off: no alert", () => {
+    expect(websiteSundayAlerts({ WEBSITE_SUNDAY_FROM: "" }, { status: "off" }, MONDAY)).toEqual([])
+  })
+  it("Saturday: quiet when tomorrow is set", () => {
+    expect(websiteSundayAlerts(on, ok27, SAT)).toEqual([])
+  })
+  it("Saturday: alerts when tomorrow's 10% is not set", () => {
+    const wrong = { status: "ok" as const, sunday: "2027-01-03", changed: [] }
+    expect(websiteSundayAlerts(on, wrong, SAT).map((a) => a.kind)).toEqual(["saturday"])
+    // A mistyped switch on a Saturday: one "invalid" alert, not a second Saturday one.
+    expect(websiteSundayAlerts({ WEBSITE_SUNDAY_FROM: "2026-13-01" }, { status: "off" }, SAT).map((a) => a.kind)).toEqual([
+      "invalid-from",
+    ])
+  })
+  it("Saturday before the first Sunday: quiet", () => {
+    const sat12 = Date.parse("2026-12-12T08:00:00Z")
+    expect(websiteSundayAlerts(on, { status: "ok", sunday: "2026-12-20", changed: [] }, sat12)).toEqual([])
+  })
+  it("drift alerts on any day", () => {
+    const drift = { status: "drift" as const, sunday: "2026-12-27", problems: ["x"] }
+    expect(websiteSundayAlerts(on, drift, MONDAY).map((a) => a.kind)).toEqual(["drift"])
+    expect(websiteSundayAlerts(on, drift, SAT).map((a) => a.kind)).toEqual(["drift", "saturday"])
   })
 })
