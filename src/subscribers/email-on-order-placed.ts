@@ -114,7 +114,6 @@ export default async function emailOnOrderPlaced({
       // valueOf(), which Number() invokes. The custom num() helper falls
       // through to 0 because BigNumber doesn't have a top-level `value`
       // property — only loyalty-award.ts's direct Number() cast works.
-      subtotal: Number(order.subtotal ?? 0),
       shippingTotal: Number(order.shipping_total ?? 0),
       total: Number(order.total ?? 0),
       shippingAddress: {

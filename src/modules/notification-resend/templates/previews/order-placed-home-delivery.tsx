@@ -24,7 +24,6 @@ export default function OrderPlacedHomeDeliveryPreview() {
             "https://cdn.dollupboutique.com/dollup-media/sample/knot-tee.jpg",
         },
       ]}
-      subtotal={3270}
       shippingTotal={150}
       total={3420}
       shippingAddress={{

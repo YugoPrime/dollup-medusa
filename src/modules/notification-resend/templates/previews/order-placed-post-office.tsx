@@ -17,7 +17,6 @@ export default function OrderPlacedPostOfficePreview() {
             "https://cdn.dollupboutique.com/dollup-media/sample/pleated-skirt.jpg",
         },
       ]}
-      subtotal={1490}
       shippingTotal={70}
       total={1560}
       shippingAddress={{

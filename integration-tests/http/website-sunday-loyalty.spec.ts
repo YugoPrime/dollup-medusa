@@ -1,4 +1,5 @@
 import { medusaIntegrationTestRunner } from "@medusajs/test-utils"
+import type { CreateLineItemAdjustmentDTO } from "@medusajs/framework/types"
 import { Modules } from "@medusajs/framework/utils"
 import { updateCartWorkflow } from "@medusajs/medusa/core-flows"
 import {
@@ -32,7 +33,8 @@ medusaIntegrationTestRunner({
             provider_id: "loyalty",
             description: "Doll Rewards redemption",
           },
-        ])
+          // Uncoded on purpose, like apply-loyalty-discount.ts (the DTO types code as required).
+        ] as unknown as CreateLineItemAdjustmentDTO[])
         await updateCartWorkflow(container).run({ input: { id: cartId, email: "test@example.com" } })
 
         const res = await api.get(`/store/carts/${cartId}?fields=${STORE_CART_FIELDS}`, {

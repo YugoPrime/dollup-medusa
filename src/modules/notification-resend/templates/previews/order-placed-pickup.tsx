@@ -24,7 +24,6 @@ export default function OrderPlacedPickupPreview() {
             "https://cdn.dollupboutique.com/dollup-media/sample/strappy-block-heels.jpg",
         },
       ]}
-      subtotal={3400}
       shippingTotal={0}
       total={3400}
       shippingAddress={{
