@@ -47,15 +47,19 @@ describe("withLingerieLine", () => {
     expect(r.text_overrides).toEqual({ price: "Rs.600", afterdark_line: LINE })
   })
 
-  it("no line for a dress, Pajamas, a Naughty List pick, a blank or too-long line", () => {
+  // Rahvi 14 Dec (look B): the Naughty List gets the band too; its template
+  // hides the advent line while the band shows, so the advent line is still sent.
+  it("a Naughty List pick gets the line and keeps its advent line", () => {
+    const advent = "Advent door 20 is open today on dollupboutique.com"
+    for (const slug of ["xmas-list", "xmas-list-blush", "xmas-list-duo", "xmas-list-duo-blush"]) {
+      const r = withLingerieLine(picked(slug, { advent_line: advent }), snap([LINGERIE_CATEGORY_ID]), LINE)!
+      expect(r.text_overrides).toEqual({ advent_line: advent, afterdark_line: LINE })
+    }
+  })
+
+  it("no line for a dress, Pajamas, a blank or too-long line", () => {
     expect(withLingerieLine(picked("product-1color"), snap(["pcat_dresses"]), LINE)!.text_overrides).not.toHaveProperty("afterdark_line")
     expect(withLingerieLine(picked("product-1color"), snap([PAJAMAS]), LINE)!.text_overrides).not.toHaveProperty("afterdark_line")
-    const xmas = withLingerieLine(
-      picked("xmas-list-blush", { advent_line: "Advent door 20 is open today on dollupboutique.com" }),
-      snap([LINGERIE_CATEGORY_ID]),
-      LINE,
-    )!
-    expect(xmas.text_overrides).toEqual({ advent_line: "Advent door 20 is open today on dollupboutique.com" })
     expect(withLingerieLine(picked("product-1color"), snap([LINGERIE_CATEGORY_ID]), "   ")!.text_overrides).not.toHaveProperty("afterdark_line")
     expect(withLingerieLine(picked("product-1color"), snap([LINGERIE_CATEGORY_ID]), undefined)!.text_overrides).not.toHaveProperty("afterdark_line")
     expect(withLingerieLine(picked("product-1color"), snap([LINGERIE_CATEGORY_ID]), "x".repeat(71))!.text_overrides).not.toHaveProperty("afterdark_line")

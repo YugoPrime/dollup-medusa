@@ -71,3 +71,7 @@
 
 @keyframes nl-tagIn { from { opacity: 0; transform: translateY(-120px) rotate(10deg) scale(.74); } to { opacity: 1; transform: rotate(-5deg) scale(.74); } }
 @keyframes nl-swing { 0%, 100% { transform: rotate(-5deg) scale(.74); } 50% { transform: rotate(1deg) scale(.74); } }
+
+/* After Dark band (spec 2026-12-14-naughty-list-afterdark-band-design.md, look B): while the band
+ * has text the advent line is hidden; line off = no band = the advent line shows as before. */
+#root:has(> .ad-line > span:not(:empty)) .advf { display: none; }
