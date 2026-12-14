@@ -34,8 +34,9 @@ export function lingerieLineProblem(line: string | undefined): string | null {
 
 /**
  * Adds the `afterdark_line` text override to a lingerie pick. No line for
- * other categories, for Naughty List picks (`xmas-list*` keep their advent
- * line until 25 Dec), or when the line is unset, blank or too long for the band.
+ * other categories, or when the line is unset, blank or too long for the band.
+ * Naughty List picks (`xmas-list*`) get it too (Rahvi 14 Dec, look B): their
+ * templates hide the advent line while the band shows, so they keep sending it.
  */
 export function withLingerieLine(
   picked: PickedRender | null,
@@ -46,6 +47,5 @@ export function withLingerieLine(
   const text = (line ?? "").trim()
   if (!text || lingerieLineProblem(text)) return picked
   if (!(snapshot.category_ids ?? []).includes(LINGERIE_CATEGORY_ID)) return picked
-  if (picked.template_slug.startsWith("xmas-list")) return picked
   return { ...picked, text_overrides: { ...picked.text_overrides, afterdark_line: text } }
 }

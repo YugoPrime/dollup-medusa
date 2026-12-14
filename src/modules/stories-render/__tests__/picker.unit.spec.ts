@@ -2239,11 +2239,13 @@ describe("Part 2 seasonal designs", () => {
   describe("all three", () => {
     const LONG = "Embroidered Mesh Long-Sleeve Maxi Party Dress With Bow"
     const D24 = { planDate: "2026-12-24" }
+    // Naughty List picks carry the live After Dark line (Rahvi 14 Dec), so every field is filled
+    const D24L = { ...D24, lingerieLine: "Psst… our 18+ After Dark collection is in stock · DM us" }
     const picks: Array<[string, () => ReturnType<typeof pickTemplate>]> = [
-      ["xmas-list", () => pickTemplate(lingerie([one()], { name: LONG }), 0, undefined, D24)],
-      ["xmas-list-blush", () => pickTemplate(lingerie([one()], { name: LONG }), 0, new Map([["xmas-list", 1]]), D24)],
-      ["xmas-list-duo", () => pickTemplate(lingerie(two(), { name: LONG }), 0, undefined, D24)],
-      ["xmas-list-duo-blush", () => pickTemplate(lingerie(two(), { name: LONG }), 0, new Map([["xmas-list-duo", 1]]), D24)],
+      ["xmas-list", () => pickTemplate(lingerie([one()], { name: LONG }), 0, undefined, D24L)],
+      ["xmas-list-blush", () => pickTemplate(lingerie([one()], { name: LONG }), 0, new Map([["xmas-list", 1]]), D24L)],
+      ["xmas-list-duo", () => pickTemplate(lingerie(two(), { name: LONG }), 0, undefined, D24L)],
+      ["xmas-list-duo-blush", () => pickTemplate(lingerie(two(), { name: LONG }), 0, new Map([["xmas-list-duo", 1]]), D24L)],
       ["beach-postcard", () => pickTemplate(beach([one()], { name: LONG }), 0, undefined, D24)],
       ["beach-postcard-sunset", () => pickTemplate(beach([one()], { name: LONG }), 0, new Map([["beach-postcard", 1]]), D24)],
       ["beach-duo", () => pickTemplate(beach(two(), { name: LONG }), 0, undefined, D24)],
@@ -2315,11 +2317,11 @@ describe("After Dark line on lingerie (spec 2026-12-13-after-dark-story-design.m
     category_ids: [LINGERIE],
   })
 
-  it("Naughty List keeps the advent line until 25 Dec; the line from 26 Dec", () => {
+  it("Naughty List gets the line and keeps sending its advent line until 25 Dec; normal designs from 26 Dec", () => {
     const d20 = pickTemplate(naughty, 0, new Map(), { planDate: "2026-12-20", lingerieLine: LINE })!
     expect(d20.template_slug).toMatch(/^xmas-list/)
     expect(d20.text_overrides.advent_line).toBeDefined()
-    expect(d20.text_overrides).not.toHaveProperty("afterdark_line")
+    expect(d20.text_overrides.afterdark_line).toBe(LINE)
     const d26 = pickTemplate(naughty, 0, new Map(), { planDate: "2026-12-26", lingerieLine: LINE })!
     expect(d26.template_slug).not.toMatch(/^xmas-/)
     expect(d26.text_overrides.afterdark_line).toBe(LINE)

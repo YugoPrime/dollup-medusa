@@ -17,12 +17,26 @@ const slugs = fs
   .filter((n) => !EXCLUDED.has(n) && !EXCLUDED_PREFIXES.some((p) => n.startsWith(p)))
   .sort()
 
+// Rahvi 14 Dec (look B): the Naughty List lingerie designs carry the band too,
+// and hide their advent line while it shows. Line off = no band = advent line back.
+const NAUGHTY_LIST = ["xmas-list", "xmas-list-blush", "xmas-list-duo", "xmas-list-duo-blush"]
+const HIDE_ADVENT = "#root:has(> .ad-line > span:not(:empty)) .advf { display: none; }"
+
+describe("After Dark band on the Naughty List", () => {
+  it.each(NAUGHTY_LIST)("%s hides its advent line only while the band has text", (slug) => {
+    const css = fs.readFileSync(path.join(ROOT, slug, "styles.css"), "utf8")
+    expect(css).toContain(HIDE_ADVENT)
+  })
+})
+
 describe("After Dark band on product templates", () => {
   it("walks exactly the 42 product templates", () => {
     expect(slugs).toHaveLength(42)
   })
 
-  it.each(slugs)("%s declares afterdark_line in meta.json", (slug) => {
+  const withBand = [...slugs, ...NAUGHTY_LIST]
+
+  it.each(withBand)("%s declares afterdark_line in meta.json", (slug) => {
     const meta = JSON.parse(fs.readFileSync(path.join(ROOT, slug, "meta.json"), "utf8")) as {
       text_overrides: Array<{ id: string; default: string; max_chars: number }>
     }
@@ -31,7 +45,7 @@ describe("After Dark band on product templates", () => {
     ])
   })
 
-  it.each(slugs)("%s links the band style and ends #root with the band", (slug) => {
+  it.each(withBand)("%s links the band style and ends #root with the band", (slug) => {
     const html = fs.readFileSync(path.join(ROOT, slug, "index.html"), "utf8").replace(/\r\n/g, "\n")
     expect(html).toContain('<link rel="stylesheet" href="../_brand/afterdark-line.css" />')
     const root = html.indexOf('id="root"')

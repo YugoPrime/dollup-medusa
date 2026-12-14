@@ -68,9 +68,9 @@ export default async function publishDueStories(
   if (candidates.length === 0) return
 
   for (const slot of candidates) {
-    // After Dark switched off (STORIES_AFTERDARK_FROM emptied) after the slot
-    // was planned: never auto-post it.
-    if (shouldSkipAfterDarkPublish(slot.metadata, process.env)) continue
+    // After Dark switched off or moved (STORIES_AFTERDARK_FROM emptied or
+    // changed) after the slot was planned: never auto-post it.
+    if (shouldSkipAfterDarkPublish(slot.metadata, slot.scheduled_at, process.env)) continue
     // Website Sunday switched off (WEBSITE_SUNDAY_FROM emptied) after the
     // story was planned: never advertise a 10% that is off.
     if (shouldSkipSundayPublish(slot.metadata, process.env)) continue
