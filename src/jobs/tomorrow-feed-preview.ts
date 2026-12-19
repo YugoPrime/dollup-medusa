@@ -8,11 +8,17 @@ import { stepAfterInspection } from "../lib/grid-rotation"
 import { alertOnThrow } from "../lib/job-safety"
 import { mauritiusTomorrow } from "../lib/mauritius-date"
 import { isMetaIgConfigured } from "../lib/meta-ig"
-import { sendTelegram, sendTelegramPhotos, type TelegramSendResult } from "../lib/telegram"
+import {
+  isTransientTelegramFailure,
+  sendTelegram,
+  sendTelegramPhotos,
+  type TelegramSendResult,
+} from "../lib/telegram"
 import {
   albumCaption,
   jpegFromDataUrl,
   noticeMessage,
+  photosNotUploadedMessage,
   postCaptionMessage,
   previewFailedMessage,
   type TomorrowNotice,
@@ -22,6 +28,9 @@ import type FeedPostsModuleService from "../modules/feed-posts/service"
 import type { FeedPostDTO } from "../modules/feed-posts/service"
 
 type Logger = { info(m: string): void; warn(m: string): void; error(m: string): void }
+
+/** The album upload is tried up to 3 times (no answer, 5xx, 429); a refusal is not retried. */
+const PHOTO_ATTEMPTS = 3
 
 /**
  * Tomorrow's grid post on Telegram at 20:00 Mauritius, as it will go out at
@@ -77,13 +86,18 @@ async function sendPreview(scope: MedusaContainer, date: string, logger: Logger)
   const preview = await previewFeedRow(scope, tomorrow.row)
   const drawn = preview.images.filter((i) => i.data_url != null)
   const caption = albumCaption({ date, snapshot: preview.product_snapshot, images: preview.images })
-  logSend(
-    logger,
-    `${date} photos`,
-    drawn.length > 0
-      ? await sendTelegramPhotos(drawn.map((i) => jpegFromDataUrl(i.data_url as string)), { caption })
-      : await sendTelegram(caption),
-  )
+  if (drawn.length > 0) {
+    const jpegs = drawn.map((i) => jpegFromDataUrl(i.data_url as string))
+    const album = await sendTelegramPhotos(jpegs, { caption, attempts: PHOTO_ATTEMPTS })
+    logSend(logger, `${date} photos`, album)
+    // The album never arrived: its caption still goes, saying the photos are missing.
+    if (!album.ok && !("skipped" in album)) {
+      const tries = isTransientTelegramFailure(album) ? PHOTO_ATTEMPTS : 1
+      logSend(logger, `${date} photos fallback`, await sendTelegram(photosNotUploadedMessage(caption, album, tries)))
+    }
+  } else {
+    logSend(logger, `${date} photos`, await sendTelegram(caption))
+  }
   logSend(logger, `${date} caption`, await sendTelegram(postCaptionMessage(preview.caption)))
 
   const name = (preview.product_snapshot as { name?: string } | null)?.name ?? tomorrow.row.product_id

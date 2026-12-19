@@ -36,6 +36,15 @@ const CAPTION_MESSAGE = [
   `✏️ ${PLANNER}Change it in the Feed Planner</a> (Replace / Keep off social)`,
 ].join("\n")
 
+/** The text sent when the album didn't upload: its caption, why, and where to see the photos. */
+const photosMissing = (why: string) =>
+  [
+    ALBUM_CAPTION,
+    "",
+    `⚠️ The photos didn't upload (${why}). The 18:00 post isn't affected.`,
+    `✏️ ${PLANNER}Open tomorrow in the Feed Planner to see them</a>`,
+  ].join("\n")
+
 const logger = { info: jest.fn(), warn: jest.fn(), error: jest.fn() }
 
 /** Only findByDate exists: the preview must never write. */
@@ -139,7 +148,7 @@ describe("tomorrow-feed-preview job", () => {
     expect(inspectGridRow).toHaveBeenCalledWith(scope, PLANNED_ROW, "2026-11-27")
     expect(sendTelegramPhotos).toHaveBeenCalledTimes(1)
     const [photos, opts] = jest.mocked(sendTelegramPhotos).mock.calls[0]
-    expect(opts).toEqual({ caption: ALBUM_CAPTION })
+    expect(opts).toEqual({ caption: ALBUM_CAPTION, attempts: 3 })
     expect(photos).toHaveLength(2)
     for (const photo of photos) {
       const meta = await sharp(photo).metadata()
@@ -162,7 +171,7 @@ describe("tomorrow-feed-preview job", () => {
 
     const [photos, opts] = jest.mocked(sendTelegramPhotos).mock.calls[0]
     expect(photos).toHaveLength(1)
-    expect(opts).toEqual({ caption: `${ALBUM_CAPTION}\n⚠️ 1 photo couldn't be drawn` })
+    expect(opts).toEqual({ caption: `${ALBUM_CAPTION}\n⚠️ 1 photo couldn't be drawn`, attempts: 3 })
     expect(telegramTexts()).toEqual([CAPTION_MESSAGE])
   })
 
@@ -283,11 +292,24 @@ describe("tomorrow-feed-preview job", () => {
 
     await expect(tomorrowFeedPreview(scope)).resolves.toBeUndefined()
 
-    expect(telegramTexts()).toEqual([CAPTION_MESSAGE])
+    // A refusal is not retried, so the text says why without a number of tries.
+    expect(telegramTexts()).toEqual([photosMissing("Telegram answered 400"), CAPTION_MESSAGE])
     expect(logger.error).toHaveBeenCalledWith(
       "[feed-tg-preview] 2026-11-27 photos not sent (400): Bad Request: can't parse entities",
     )
+    expect(logger.error).toHaveBeenCalledWith("[feed-tg-preview] 2026-11-27 photos fallback not sent (0): socket hang up")
     expect(logger.error).toHaveBeenCalledWith("[feed-tg-preview] 2026-11-27 caption not sent (0): socket hang up")
+  })
+
+  it("photos that still don't upload after the 3 tries: the album's text goes instead, saying so, before the caption", async () => {
+    jest.mocked(sendTelegramPhotos).mockResolvedValue({ ok: false, status: 0, message: "fetch failed" })
+    const { scope } = fakeContainer(PLANNED_ROW)
+
+    await tomorrowFeedPreview(scope)
+
+    expect(telegramTexts()).toEqual([photosMissing("no answer from Telegram, 3 tries"), CAPTION_MESSAGE])
+    expect(logger.error).toHaveBeenCalledWith("[feed-tg-preview] 2026-11-27 photos not sent (0): fetch failed")
+    expect(logger.error).toHaveBeenCalledTimes(1)
   })
 
   it("Telegram not set up is logged as such, not as an error", async () => {
@@ -297,6 +319,7 @@ describe("tomorrow-feed-preview job", () => {
 
     await tomorrowFeedPreview(scope)
 
+    expect(telegramTexts()).toEqual([CAPTION_MESSAGE]) // no "photos didn't upload" text
     expect(logger.error).not.toHaveBeenCalled()
     expect(logger.info).toHaveBeenCalledWith(
       "[feed-tg-preview] 2026-11-27 photos not sent: TELEGRAM_BOT_TOKEN / TELEGRAM_CHAT_ID not set",

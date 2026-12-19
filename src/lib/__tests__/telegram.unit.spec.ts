@@ -1,4 +1,4 @@
-import { sendTelegramPhotos } from "../telegram"
+import { isTransientTelegramFailure, sendTelegramPhotos } from "../telegram"
 
 const ENV_KEYS = ["TELEGRAM_BOT_TOKEN", "TELEGRAM_CHAT_ID"] as const
 const savedEnv = Object.fromEntries(ENV_KEYS.map((k) => [k, process.env[k]]))
@@ -138,5 +138,75 @@ describe("sendTelegramPhotos", () => {
     jest.spyOn(global, "fetch").mockRejectedValue(new Error("socket hang up"))
 
     expect(await sendTelegramPhotos([JPEG_A, JPEG_B])).toEqual({ ok: false, status: 0, message: "socket hang up" })
+  })
+})
+
+describe("sendTelegramPhotos retries", () => {
+  const noSleep = () => jest.fn(async (_ms: number) => {})
+  const status = (code: number, body = "") => async () => new Response(body, { status: code })
+
+  it("tries a network error again, with the same photos, and returns the success", async () => {
+    const fetchMock = jest
+      .spyOn(global, "fetch")
+      .mockRejectedValueOnce(new Error("fetch failed"))
+      .mockResolvedValueOnce(ok())
+    const wait = noSleep()
+
+    expect(await sendTelegramPhotos([JPEG_A, JPEG_B], { caption: CAPTION, attempts: 3, wait })).toEqual({ ok: true })
+
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+    expect(wait.mock.calls).toEqual([[3000]])
+    const forms = fetchMock.mock.calls.map((c) => (c[1] as RequestInit).body as FormData)
+    expect(forms[0]).not.toBe(forms[1])
+    for (const form of forms) {
+      expect([...form.keys()]).toEqual(["chat_id", "media", "photo0", "photo1"])
+      expect(await fileBytes(form.get("photo1"))).toEqual(JPEG_B)
+    }
+  })
+
+  it("gives up after the last try on 5xx, waiting longer each time, and returns the last failure", async () => {
+    const fetchMock = jest.spyOn(global, "fetch").mockImplementation(status(502, "Bad Gateway"))
+    const wait = noSleep()
+
+    expect(await sendTelegramPhotos([JPEG_A], { attempts: 3, wait })).toEqual({ ok: false, status: 502, message: "Bad Gateway" })
+
+    expect(fetchMock).toHaveBeenCalledTimes(3)
+    expect(wait.mock.calls).toEqual([[3000], [6000]])
+  })
+
+  it("waits as long as a 429 says (retry_after, at most 30 s)", async () => {
+    const tooMany = (s: number) => JSON.stringify({ ok: false, error_code: 429, description: "Too Many Requests", parameters: { retry_after: s } })
+    jest
+      .spyOn(global, "fetch")
+      .mockImplementationOnce(status(429, tooMany(7)))
+      .mockImplementationOnce(status(429, tooMany(90)))
+      .mockResolvedValueOnce(ok())
+    const wait = noSleep()
+
+    expect(await sendTelegramPhotos([JPEG_A], { attempts: 3, wait })).toEqual({ ok: true })
+    expect(wait.mock.calls).toEqual([[7000], [30000]])
+  })
+
+  it("never retries a refusal (400) or more than asked, and retries nothing by default", async () => {
+    const refused = jest.spyOn(global, "fetch").mockImplementation(status(400, "Bad Request: can't parse entities"))
+    const wait = noSleep()
+    expect(await sendTelegramPhotos([JPEG_A], { attempts: 3, wait })).toMatchObject({ ok: false, status: 400 })
+    expect(refused).toHaveBeenCalledTimes(1)
+    expect(wait).not.toHaveBeenCalled()
+
+    refused.mockRestore()
+    const down = jest.spyOn(global, "fetch").mockRejectedValue(new Error("socket hang up"))
+    expect(await sendTelegramPhotos([JPEG_A])).toEqual({ ok: false, status: 0, message: "socket hang up" })
+    expect(down).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe("isTransientTelegramFailure", () => {
+  it("is true for no answer, 429 and 5xx; false for refusals, success and not set up", () => {
+    const fail = (status: number) => ({ ok: false as const, status, message: "" })
+    expect([0, 429, 500, 502, 503].map((s) => isTransientTelegramFailure(fail(s)))).toEqual([true, true, true, true, true])
+    expect([400, 401, 403, 404, 413].map((s) => isTransientTelegramFailure(fail(s)))).toEqual([false, false, false, false, false])
+    expect(isTransientTelegramFailure({ ok: true })).toBe(false)
+    expect(isTransientTelegramFailure({ ok: false, skipped: true })).toBe(false)
   })
 })
