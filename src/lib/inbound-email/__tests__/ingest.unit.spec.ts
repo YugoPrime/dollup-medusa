@@ -259,11 +259,36 @@ describe("processInboundEmail", () => {
   })
 
   it("keeps a past Date as is", async () => {
-    const s = setup({ lookup: orderLookup })
-    await processInboundEmail(s.deps, fx("gmail-reply-en"), env)
-    expect((s.ingest.mock.calls[0][0].receivedAt as Date).toISOString()).toBe(
-      "2026-11-30T06:38:12.000Z",
-    )
+    // The fixture was sent on 30 Nov 2026, and a date is kept only within 8 days (MAX_PAST_DAYS) of
+    // now: pin the clock a day later, or the test fails from 8 Dec 2026 on. Only Date is faked.
+    jest.useFakeTimers({
+      now: new Date("2026-12-01T10:00:00Z"),
+      doNotFake: [
+        "hrtime",
+        "nextTick",
+        "performance",
+        "queueMicrotask",
+        "requestAnimationFrame",
+        "cancelAnimationFrame",
+        "requestIdleCallback",
+        "cancelIdleCallback",
+        "setImmediate",
+        "clearImmediate",
+        "setInterval",
+        "clearInterval",
+        "setTimeout",
+        "clearTimeout",
+      ],
+    })
+    try {
+      const s = setup({ lookup: orderLookup })
+      await processInboundEmail(s.deps, fx("gmail-reply-en"), env)
+      expect((s.ingest.mock.calls[0][0].receivedAt as Date).toISOString()).toBe(
+        "2026-11-30T06:38:12.000Z",
+      )
+    } finally {
+      jest.useRealTimers()
+    }
   })
 
   it("an alert throw does not fail the ingest", async () => {
