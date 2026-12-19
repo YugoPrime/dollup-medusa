@@ -9,21 +9,41 @@
   </head>
   <body>
     <div id="root" class="canvas ad-canvas" data-composition-id="main" data-start="0" data-duration="7" data-width="1080" data-height="1920">
+      <div class="ad-door"></div>
+      <div class="ad-edge"></div>
+      <div class="ad-gap"></div>
+      <div class="ad-jamb"></div>
+      <div class="ad-plate"></div>
+      <div class="ad-rose"></div>
       <div class="ad-hang">
-        <div class="ad-swing">
-          <div class="ad-hole"></div>
-          <div class="ad-frame"></div>
+        <svg class="ad-card" viewBox="0 0 600 880" aria-hidden="true">
+          <defs>
+            <linearGradient id="ad-paper" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f6ecd9" /><stop offset="1" stop-color="#e3cca6" /></linearGradient>
+            <linearGradient id="ad-sheen" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".38" /><stop offset=".45" stop-color="#fff" stop-opacity="0" /></linearGradient>
+            <filter id="ad-grain" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".85" numOctaves="2" stitchTiles="stitch" /><feColorMatrix values="0 0 0 0 .32  0 0 0 0 .22  0 0 0 0 .1  0 0 0 .09 0" /></filter>
+            <mask id="ad-cut"><rect width="600" height="880" rx="48" fill="#fff" /><circle cx="300" cy="120" r="62" fill="#000" /></mask>
+          </defs>
+          <g mask="url(#ad-cut)">
+            <rect width="600" height="880" rx="48" fill="url(#ad-paper)" />
+            <rect width="600" height="880" rx="48" fill="url(#ad-sheen)" />
+            <rect width="600" height="880" filter="url(#ad-grain)" />
+            <rect x="22" y="22" width="556" height="836" rx="28" fill="none" stroke="#c9a96e" stroke-width="3" />
+            <rect x="34" y="34" width="532" height="812" rx="19" fill="none" stroke="#c9a96e" stroke-width="1.2" opacity=".75" />
+            <circle cx="300" cy="120" r="64.5" fill="none" stroke="#c9a96e" stroke-width="5" />
+          </g>
+        </svg>
+        <div class="ad-in">
           <p class="ad-dnd">Do not disturb</p>
           <div class="ad-set"><img src="set.webp" alt="" /></div>
-          <div class="ad-rule"></div>
-          <p class="ad-name">After Dark</p>
-          <p class="ad-stock">is in stock</p>
           <p class="ad-age">18+</p>
         </div>
       </div>
-      <div class="ad-cta">
-        <div class="ad-rise"><p class="ad-pill">DM us for details</p></div>
-        <div class="ad-rise"><p class="ad-discreet">Discreet delivery · plain parcel</p></div>
+      <div class="ad-knob"></div>
+      <div class="ad-msg">
+        <p class="ad-name">After Dark</p>
+        <p class="ad-stock">is in stock</p>
+        <p class="ad-pill"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M21.5 2.5 2.8 9.3l7.3 3.4 3.4 7.3 8-17.5Z" /><path d="m10.1 12.7 5.6-5.6" /></svg>DM us for details</p>
+        <p class="ad-discreet">Discreet delivery · plain parcel</p>
       </div>
     </div>
   </body>
