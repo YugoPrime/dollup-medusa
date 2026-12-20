@@ -62,6 +62,32 @@ export function escapeTelegramHtml(value: string): string {
 export const TELEGRAM_TEXT_MAX = 4096
 export const TELEGRAM_ALBUM_MAX = 10
 
+/** Waits between tries of a photo upload; a 429 names its own wait (retry_after). */
+const RETRY_WAIT_MS = 3_000
+const RETRY_WAIT_MAX_MS = 30_000
+
+type TelegramFailure = { ok: false; status: number; message: string }
+
+/**
+ * A failed send worth trying again: no answer at all (network error, the
+ * 60-second timeout), Telegram having trouble (5xx) or asking to slow down
+ * (429). A refusal (any other 4xx) would fail the same way again.
+ */
+export function isTransientTelegramFailure(result: TelegramSendResult): result is TelegramFailure {
+  if (result.ok || "skipped" in result) return false
+  return result.status === 0 || result.status === 429 || result.status >= 500
+}
+
+/** Telegram's own wait on a 429, from the error body's parameters.retry_after (seconds). */
+function retryAfterMs(message: string): number | null {
+  try {
+    const seconds = (JSON.parse(message) as { parameters?: { retry_after?: unknown } }).parameters?.retry_after
+    return typeof seconds === "number" && seconds >= 0 ? seconds * 1000 : null
+  } catch {
+    return null
+  }
+}
+
 /**
  * Sends JPEG photos, uploaded as multipart/form-data: one with sendPhoto, 2 to
  * 10 as one album with sendMediaGroup. The caption (HTML by default, at most
@@ -69,6 +95,11 @@ export const TELEGRAM_ALBUM_MAX = 10
  * shows under the album. Dormant like sendTelegram when the env vars are
  * unset, and never throws: a refused or failed send comes back as
  * { ok: false, status, message }.
+ *
+ * `attempts` (default 1) tries a failure that can clear by itself again, after
+ * 3 s, then 6 s (a 429 waits as long as Telegram says, at most 30 s). An
+ * upload that timed out may still have reached the chat, so a retry can show
+ * the album twice: fine for a preview to the owner, not for what customers see.
  */
 export async function sendTelegramPhotos(
   photos: Buffer[],
@@ -78,6 +109,10 @@ export async function sendTelegramPhotos(
     chatId?: string
     /** Default "HTML". Pass null to disable formatting. */
     parseMode?: "HTML" | "Markdown" | null
+    /** Tries in all, default 1 (no retry). */
+    attempts?: number
+    /** How a wait between tries happens; tests pass one that doesn't sleep. */
+    wait?: (ms: number) => Promise<void>
   } = {},
 ): Promise<TelegramSendResult> {
   const token = process.env.TELEGRAM_BOT_TOKEN
@@ -97,6 +132,23 @@ export async function sendTelegramPhotos(
     if (opts.parseMode !== null) caption.parse_mode = opts.parseMode ?? "HTML"
   }
 
+  const attempts = Math.max(1, Math.floor(opts.attempts ?? 1))
+  const wait = opts.wait ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)))
+  for (let attempt = 1; ; attempt++) {
+    const result = await postPhotos(token, chatId, photos, caption)
+    if (result.ok || attempt >= attempts || !isTransientTelegramFailure(result)) return result
+    const told = result.status === 429 ? retryAfterMs(result.message) : null
+    await wait(Math.min(told ?? RETRY_WAIT_MS * attempt, RETRY_WAIT_MAX_MS))
+  }
+}
+
+/** One upload: a new form each time, since a retry sends the same photos again. */
+async function postPhotos(
+  token: string,
+  chatId: string,
+  photos: Buffer[],
+  caption: Record<string, string>,
+): Promise<TelegramSendResult> {
   const form = new FormData()
   form.append("chat_id", chatId)
   // Copied into a plain Uint8Array: Buffer's type allows shared memory, which Blob doesn't accept.

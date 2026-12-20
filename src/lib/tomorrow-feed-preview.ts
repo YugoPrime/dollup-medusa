@@ -203,6 +203,22 @@ export function noticeMessage(date: string, notice: TomorrowNotice): string {
   return lines.filter((l): l is string => l !== null).join("\n")
 }
 
+/**
+ * The album's caption as a text when its photos still didn't upload (after the
+ * retries, for a failure that can clear by itself). Once, a network error
+ * dropped them and only the post's caption arrived, with nothing to say the
+ * photos were missing.
+ */
+export function photosNotUploadedMessage(albumCaptionText: string, failure: { status: number }, tries: number): string {
+  const why = failure.status ? `Telegram answered ${failure.status}` : "no answer from Telegram"
+  return [
+    albumCaptionText,
+    "",
+    `⚠️ The photos didn't upload (${why}${tries > 1 ? `, ${tries} tries` : ""}). The ${PUBLISH_TIME} post isn't affected.`,
+    `✏️ <a href="${FEED_PLANNER_URL}">Open tomorrow in the Feed Planner to see them</a>`,
+  ].join("\n")
+}
+
 /** The alert when building the preview crashed (text from alertOnThrow). */
 export function previewFailedMessage(text: string): string {
   return [
