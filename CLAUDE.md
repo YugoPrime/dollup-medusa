@@ -23,6 +23,7 @@ See `../../CLAUDE.md` for the workspace overview and how this connects to the `D
 - `ADMIN_CORS`, `AUTH_CORS` — admin dashboard origins
 - `JWT_SECRET`, `COOKIE_SECRET` — must be set in prod, not the `supersecret` fallback
 - `DB_NAME` — used by Medusa CLI tooling
+- `STOREFRONT_REFRESH_SECRET`: shared with the storefront (same value in DUB-front). After every order (`order.placed` subscriber `storefront-refresh-on-order-placed`, and the manual-orders route) the backend posts to `$STOREFRONT_URL/api/catalog-refresh`, so the storefront's catalog copies drop the sold piece at once instead of within 5 minutes. Unset = off; a failed call only logs a warning (`src/lib/storefront-refresh.ts`).
 
 ## Modules configured (`medusa-config.ts`)
 - **Payment** — single provider: `pp_system_default` (Medusa's manual / COD provider). Frontend's checkout calls `payment.initiatePaymentSession(cart, { provider_id: "pp_system_default" })`.
