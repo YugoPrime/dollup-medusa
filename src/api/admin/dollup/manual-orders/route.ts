@@ -15,6 +15,7 @@ import {
   SALES_CHANNEL_ID,
 } from "./delivery-map"
 import { buildManualOrderMetadata } from "./metadata"
+import { notifyStorefrontCatalogChanged } from "../../../../lib/storefront-refresh"
 
 /**
  * POST /admin/dollup/manual-orders
@@ -395,6 +396,15 @@ export const POST = async (
     logger.info(
       `[admin/dollup/manual-orders] created order ${created.id} (#${created.display_id}) via hermes, ${lineItems.length} item(s), paid=${isPaid}, delivery=${delivery.metadata_label}`,
     )
+
+    // The order took stock: the storefront refreshes its catalog copies now
+    // instead of within 5 minutes. Not awaited, so it never delays this reply
+    // (the helper never throws).
+    void notifyStorefrontCatalogChanged({
+      reason: "manual-order",
+      orderId: created.id,
+      logger,
+    })
 
     res.status(201).json({
       ok: true,
