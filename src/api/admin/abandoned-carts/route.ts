@@ -43,8 +43,14 @@ export const GET = async (
         "billing_address.*",
         "customer.*",
       ],
+      // email filter: the storefront makes ~1,500-2,000 empty carts a day, so
+      // without it the 500 newest idle carts covered only ~6 hours and real
+      // abandoned carts (rank 1,000+) never reached the page. A cart gets its
+      // email at checkout; on 21 Dec 2026 no idle cart had a phone or a
+      // customer without one, so nothing the page could act on is lost.
       filters: {
         completed_at: null,
+        email: { $ne: null },
         updated_at: { $gte: lower, $lte: upper },
       },
       pagination: { take: 500, order: { updated_at: "DESC" } },
