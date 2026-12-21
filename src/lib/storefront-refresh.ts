@@ -29,6 +29,9 @@ export async function notifyStorefrontCatalogChanged(
       method: "POST",
       headers: { "content-type": "application/json", authorization: `Bearer ${secret}` },
       body: JSON.stringify({ reason: args.reason, order_id: args.orderId }),
+      // A redirect (e.g. STOREFRONT_URL on a host that 301s to the apex)
+      // would drop the Authorization header: fail loudly instead.
+      redirect: "error",
       signal: AbortSignal.timeout(deps.timeoutMs ?? TIMEOUT_MS),
     })
     if (res.ok) args.logger.info(`${label} → ${res.status}`)

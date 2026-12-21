@@ -43,6 +43,15 @@ describe("notifyStorefrontCatalogChanged", () => {
     expect(logger.info).toHaveBeenCalledWith(expect.stringContaining("202"))
   })
 
+  it("refuses to follow a redirect, which would drop the secret and fail quietly", async () => {
+    const fetch = jest.fn().mockResolvedValue(response(202))
+    await notifyStorefrontCatalogChanged(
+      { reason: "order.placed", orderId: "order_1", logger },
+      { fetch, env: { STOREFRONT_REFRESH_SECRET: SECRET } },
+    )
+    expect(fetch.mock.calls[0][1].redirect).toBe("error")
+  })
+
   it("uses dollupboutique.com when STOREFRONT_URL is not set", async () => {
     const fetch = jest.fn().mockResolvedValue(response(202))
     await notifyStorefrontCatalogChanged(
