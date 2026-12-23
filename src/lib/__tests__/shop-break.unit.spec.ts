@@ -1,37 +1,61 @@
 import {
+  breakDateLong,
+  isBreakStoryDay,
   shopBreakActive,
+  shopBreakPickupResumesLabel,
+  shopBreakPickupResumesOn,
   shopBreakResumesLabel,
   shopBreakResumesOn,
 } from "../shop-break"
 
 // MU is UTC+4, so a MU calendar day starts at 20:00 UTC the day before.
-const duringBreak = new Date("2026-09-21T06:00:00Z")
-const lastMuMinute = new Date("2026-10-16T19:59:00Z") // 23:59 MU on 16 Oct
-const firstMuMinute = new Date("2026-10-16T20:00:00Z") // 00:00 MU on 17 Oct
+const before = new Date("2026-12-31T07:59:00Z") // 11:59 MU
+const noon31 = new Date("2026-12-31T08:00:00Z") // 12:00 MU
+const lastMinute = new Date("2027-01-13T19:59:00Z") // 23:59 MU, 13 Jan
+const resumed = new Date("2027-01-13T20:00:00Z") // 00:00 MU, 14 Jan
 
 describe("shopBreakActive", () => {
-  it("is on during the break and turns itself off at MU midnight", () => {
-    expect(shopBreakActive(duringBreak, {})).toBe(true)
-    expect(shopBreakActive(lastMuMinute, {})).toBe(true)
-    expect(shopBreakActive(firstMuMinute, {})).toBe(false)
+  it("notice window: 31 Dec 12:00 to 13 Jan 23:59", () => {
+    expect(shopBreakActive(before, {})).toBe(false)
+    expect(shopBreakActive(noon31, {})).toBe(true)
+    expect(shopBreakActive(lastMinute, {})).toBe(true)
+    expect(shopBreakActive(resumed, {})).toBe(false)
   })
 
-  it("can be ended early with SHOP_BREAK_RESUMES_ON", () => {
+  it("ends early with SHOP_BREAK_RESUMES_ON and ignores a malformed one", () => {
     expect(
-      shopBreakActive(duringBreak, { SHOP_BREAK_RESUMES_ON: "2026-09-20" }),
+      shopBreakActive(new Date("2027-01-08T06:00:00Z"), { SHOP_BREAK_RESUMES_ON: "2027-01-08" }),
     ).toBe(false)
-  })
-
-  it("ignores a malformed override rather than disabling the notice", () => {
-    for (const bad of ["17/10/2026", "soon", ""]) {
-      expect(shopBreakResumesOn({ SHOP_BREAK_RESUMES_ON: bad })).toBe("2026-10-17")
+    for (const bad of ["14/01/2027", "soon", ""]) {
+      expect(shopBreakResumesOn({ SHOP_BREAK_RESUMES_ON: bad })).toBe("2027-01-14")
     }
   })
 })
 
-describe("shopBreakResumesLabel", () => {
-  it("writes the date the way customers read it", () => {
-    expect(shopBreakResumesLabel({})).toBe("17/10")
-    expect(shopBreakResumesLabel({ SHOP_BREAK_RESUMES_ON: "2026-11-03" })).toBe("03/11")
+describe("shopBreakPickupResumesOn", () => {
+  it("pick-up resumes 13 Jan, never after delivery", () => {
+    expect(shopBreakPickupResumesOn({})).toBe("2027-01-13")
+    expect(shopBreakPickupResumesOn({ SHOP_BREAK_PICKUP_RESUMES_ON: "2027-01-11" })).toBe("2027-01-11")
+    expect(shopBreakPickupResumesOn({ SHOP_BREAK_RESUMES_ON: "2027-01-08" })).toBe("2027-01-08")
+  })
+})
+
+describe("isBreakStoryDay", () => {
+  it("break story days: 31 Dec to 13 Jan", () => {
+    expect(isBreakStoryDay("2026-12-30", {})).toBe(false)
+    expect(isBreakStoryDay("2026-12-31", {})).toBe(true)
+    expect(isBreakStoryDay("2027-01-13", {})).toBe(true)
+    expect(isBreakStoryDay("2027-01-14", {})).toBe(false)
+    expect(isBreakStoryDay("2027-01-08", { SHOP_BREAK_RESUMES_ON: "2027-01-08" })).toBe(false)
+    expect(isBreakStoryDay("garbage", {})).toBe(false)
+  })
+})
+
+describe("labels", () => {
+  it("writes the dates the way customers read them", () => {
+    expect(shopBreakResumesLabel({})).toBe("Thu 14 Jan")
+    expect(shopBreakPickupResumesLabel({})).toBe("Wed 13 Jan")
+    expect(breakDateLong("2027-01-14")).toBe("Thursday 14 January")
+    expect(breakDateLong("2027-01-13")).toBe("Wednesday 13 January")
   })
 })
