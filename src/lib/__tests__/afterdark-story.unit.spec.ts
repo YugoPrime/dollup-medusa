@@ -128,8 +128,16 @@ describe("After Dark story rotation", () => {
     expect(on("2026-12-26")).toBe("afterdark-cuffs-pink")
     expect(on("2026-12-28")).toBe("afterdark-makeup-lipstick")
     expect(on("2026-12-30")).toBe("afterdark-games-ticket-a")
-    expect(on("2027-01-01")).toBe("afterdark-phone-chat")
-    expect(on("2027-01-03")).toBe("afterdark-dnd-red")
+    // 31 Dec – 13 Jan is the holiday break: no After Dark story. The turn
+    // count keeps running by date, so the rotation resumes where it would
+    // have been, and the phone story first posts on 21 Jan.
+    expect(resolveAfterDarkForDate("2027-01-01", from)).toBeNull()
+    expect(resolveAfterDarkForDate("2027-01-03", from)).toBeNull()
+    expect(on("2027-01-15")).toBe("afterdark-cuffs-red")
+    expect(on("2027-01-17")).toBe("afterdark-makeup-lipstick")
+    expect(on("2027-01-19")).toBe("afterdark-games-ticket-a")
+    expect(on("2027-01-21")).toBe("afterdark-phone-chat")
+    expect(on("2027-01-23")).toBe("afterdark-dnd-red")
   })
 
   it("door: a sold-out colour is skipped", () => {
