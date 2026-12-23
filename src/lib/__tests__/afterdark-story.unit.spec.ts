@@ -55,7 +55,8 @@ describe("After Dark story schedule", () => {
     expect(resolveAfterDarkForDate("2026-12-16", env("2026-12-16"))).toEqual({ scheduledTime: "21:30", turn: 0 })
     expect(resolveAfterDarkForDate("2026-12-17", env("2026-12-16"))).toBeNull()
     expect(resolveAfterDarkForDate("2026-12-18", env(" 2026-12-16 "))).toEqual({ scheduledTime: "21:30", turn: 1 })
-    expect(resolveAfterDarkForDate("2027-01-01", env("2026-12-16"))).toEqual({ scheduledTime: "21:30", turn: 8 })
+    // 1 Jan is a holiday-break day now; 15 Jan is the next every-2nd day after it.
+    expect(resolveAfterDarkForDate("2027-01-15", env("2026-12-16"))).toEqual({ scheduledTime: "21:30", turn: 15 })
   })
 
   it("time: valid HH:mm or the default", () => {
@@ -127,8 +128,16 @@ describe("After Dark story rotation", () => {
     expect(on("2026-12-26")).toBe("afterdark-cuffs-pink")
     expect(on("2026-12-28")).toBe("afterdark-makeup-lipstick")
     expect(on("2026-12-30")).toBe("afterdark-games-ticket-a")
-    expect(on("2027-01-01")).toBe("afterdark-phone-chat")
-    expect(on("2027-01-03")).toBe("afterdark-dnd-red")
+    // 31 Dec – 13 Jan is the holiday break: no After Dark story. The turn
+    // count keeps running by date, so the rotation resumes where it would
+    // have been, and the phone story first posts on 21 Jan.
+    expect(resolveAfterDarkForDate("2027-01-01", from)).toBeNull()
+    expect(resolveAfterDarkForDate("2027-01-03", from)).toBeNull()
+    expect(on("2027-01-15")).toBe("afterdark-cuffs-red")
+    expect(on("2027-01-17")).toBe("afterdark-makeup-lipstick")
+    expect(on("2027-01-19")).toBe("afterdark-games-ticket-a")
+    expect(on("2027-01-21")).toBe("afterdark-phone-chat")
+    expect(on("2027-01-23")).toBe("afterdark-dnd-red")
   })
 
   it("door: a sold-out colour is skipped", () => {
@@ -346,5 +355,29 @@ describe("After Dark line in the Plan ready message", () => {
     expect(afterDarkTelegramLine({ status: "error", message: "db timeout" })).toBe(
       "⚠️ After Dark story not added: db timeout",
     )
+  })
+})
+
+describe("holiday break (31 Dec – 13 Jan): no After Dark story", () => {
+  const live = env("2026-12-14") // the FROM date set in prod
+
+  it("skips break days and comes back on the next every-2nd day", () => {
+    expect(resolveAfterDarkForDate("2026-12-30", live)).toEqual({ scheduledTime: "21:30", turn: 8 })
+    expect(resolveAfterDarkForDate("2027-01-01", live)).toBeNull()
+    expect(resolveAfterDarkForDate("2027-01-13", live)).toBeNull()
+    expect(resolveAfterDarkForDate("2027-01-15", live)).toEqual({ scheduledTime: "21:30", turn: 16 })
+  })
+
+  it("a slot planned for a break day before the deploy is never posted", () => {
+    const meta = { forced_template_slug: "afterdark-dnd-red" }
+    expect(shouldSkipAfterDarkPublish(meta, "2027-01-01T21:30:00+04:00", live)).toBe(true)
+    expect(shouldSkipAfterDarkPublish(meta, "2026-12-30T21:30:00+04:00", live)).toBe(false)
+  })
+
+  it("ending the break early brings After Dark back", () => {
+    expect(resolveAfterDarkForDate("2027-01-09", { ...live, SHOP_BREAK_RESUMES_ON: "2027-01-08" })).toEqual({
+      scheduledTime: "21:30",
+      turn: 13,
+    })
   })
 })

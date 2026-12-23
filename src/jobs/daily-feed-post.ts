@@ -8,6 +8,7 @@ import {
   inspectGridRow,
   planGridPostForDate,
   planUpcomingGridPosts,
+  skipGridPostOnBreakDay,
 } from "../lib/grid-planner"
 import { stepAfterInspection, type GridRowProblem } from "../lib/grid-rotation"
 import { alertOnThrow } from "../lib/job-safety"
@@ -119,6 +120,13 @@ async function publishToday(
   firstRun: boolean,
   logger: Logger,
 ): Promise<void> {
+  // Holiday break (31 Dec – 13 Jan): nothing posts, nothing is auto-picked,
+  // no Telegram. A row planned for today before the rule shipped is marked
+  // skipped. Posting resumes on its own on 14 Jan.
+  if (await skipGridPostOnBreakDay(scope, today)) {
+    logger.info(`[feed-post] ${today}: holiday break, no grid post`)
+    return
+  }
   const feed = scope.resolve<FeedPostsModuleService>(FEED_POSTS_MODULE)
   let row: FeedPostDTO | null = await feed.findByDate(today)
   const action = decideDailyPublishAction(row)

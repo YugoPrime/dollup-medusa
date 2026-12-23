@@ -1,38 +1,93 @@
 /**
- * The shop break, for anything the backend sends a customer.
+ * The holiday break, 31 Dec 2026 – 13 Jan 2027, for anything the backend
+ * sends a customer or posts (spec docs/superpowers/specs/2026-12-23-holiday-
+ * break-design.md in the workspace root):
+ *  - the notice runs from 31 Dec 12:00 to 13 Jan 23:59 Mauritius time (the
+ *    order email's break box);
+ *  - pick-up at Pereybere resumes Wed 13 Jan, delivery and postage Thu 14 Jan;
+ *  - the break story days, 31 Dec to 13 Jan: no After Dark story, no After
+ *    Dark line on lingerie stories, no grid post.
  *
- * Mirrors SERVICE_RESUMES_YMD in the storefront's src/lib/checkout.ts — if one
- * moves, move the other, or the site and the emails promise different dates.
+ * Mirrors BREAK_NOTICE_FROM, PICKUP_RESUMES_YMD and DELIVERY_RESUMES_YMD in
+ * the storefront's src/lib/checkout.ts. If one moves, move the other, or the
+ * site and the emails promise different dates.
  *
- * Self-expiring: every caller compares against the live Mauritius day, so the
- * notice stops appearing on the resume date with no deploy and no env change.
- * SHOP_BREAK_RESUMES_ON overrides the date (set it to a past date to end the
- * break early, e.g. if we come back sooner than planned).
+ * Self-expiring: every caller compares against the live Mauritius clock, so
+ * all of it switches off on 14 Jan with no deploy and no env change.
+ * To end the break early, set SHOP_BREAK_RESUMES_ON (and, if pick-up moves
+ * separately, SHOP_BREAK_PICKUP_RESUMES_ON) and redeploy, change the
+ * storefront constants and redeploy it, and move STORIES_ANNOUNCEMENT_UNTIL.
  */
 import { mauritiusToday } from "./mauritius-date"
 
-const DEFAULT_RESUMES_ON = "2026-10-17"
+type Env = Record<string, string | undefined>
+
+/** Notice start: 12:00 on the last half-day. */
+const NOTICE_FROM_MS = Date.parse("2026-12-31T12:00:00+04:00")
+/** First break story day (no After Dark, no lingerie line, no grid post). */
+const FIRST_BREAK_DAY = "2026-12-31"
+const DEFAULT_PICKUP_RESUMES_ON = "2027-01-13"
+const DEFAULT_RESUMES_ON = "2027-01-14"
 const YMD = /^\d{4}-\d{2}-\d{2}$/
 
-export function shopBreakResumesOn(
-  env: Record<string, string | undefined> = process.env,
-): string {
-  const override = env.SHOP_BREAK_RESUMES_ON?.trim() ?? ""
-  return YMD.test(override) ? override : DEFAULT_RESUMES_ON
+const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"]
+const MONTHS = [
+  "January", "February", "March", "April", "May", "June",
+  "July", "August", "September", "October", "November", "December",
+]
+
+function ymdOverride(raw: string | undefined, fallback: string): string {
+  const value = raw?.trim() ?? ""
+  return YMD.test(value) ? value : fallback
 }
 
-/** True while the break is still on (MU calendar day before the resume date). */
-export function shopBreakActive(
-  now: Date = new Date(),
-  env: Record<string, string | undefined> = process.env,
-): boolean {
+/** The day delivery and every postage restart. */
+export function shopBreakResumesOn(env: Env = process.env): string {
+  return ymdOverride(env.SHOP_BREAK_RESUMES_ON, DEFAULT_RESUMES_ON)
+}
+
+/** The day pick-up at Pereybere reopens; never later than delivery. */
+export function shopBreakPickupResumesOn(env: Env = process.env): string {
+  const pickup = ymdOverride(env.SHOP_BREAK_PICKUP_RESUMES_ON, DEFAULT_PICKUP_RESUMES_ON)
+  const delivery = shopBreakResumesOn(env)
+  return pickup < delivery ? pickup : delivery
+}
+
+/** True inside the notice window: 31 Dec 12:00 until delivery resumes. */
+export function shopBreakActive(now: Date = new Date(), env: Env = process.env): boolean {
+  if (now.getTime() < NOTICE_FROM_MS) return false
   return mauritiusToday(now) < shopBreakResumesOn(env)
 }
 
-/** "17/10" — how the resume date is written to customers. */
-export function shopBreakResumesLabel(
-  env: Record<string, string | undefined> = process.env,
-): string {
-  const [, m, d] = shopBreakResumesOn(env).split("-")
-  return `${d}/${m}`
+/** True for a MU date (YYYY-MM-DD) from 31 Dec up to the day before delivery resumes. */
+export function isBreakStoryDay(ymd: string, env: Env = process.env): boolean {
+  if (!YMD.test(ymd)) return false
+  return ymd >= FIRST_BREAK_DAY && ymd < shopBreakResumesOn(env)
+}
+
+function dateParts(ymd: string): { weekday: string; day: number; month: string } {
+  const [y, m, d] = ymd.split("-").map(Number)
+  const at = new Date(Date.UTC(y, m - 1, d))
+  return { weekday: WEEKDAYS[at.getUTCDay()], day: d, month: MONTHS[m - 1] }
+}
+
+function shortLabel(ymd: string): string {
+  const { weekday, day, month } = dateParts(ymd)
+  return `${weekday.slice(0, 3)} ${day} ${month.slice(0, 3)}`
+}
+
+/** "Thu 14 Jan": how the delivery resume date is written to customers. */
+export function shopBreakResumesLabel(env: Env = process.env): string {
+  return shortLabel(shopBreakResumesOn(env))
+}
+
+/** "Wed 13 Jan": how the pick-up resume date is written to customers. */
+export function shopBreakPickupResumesLabel(env: Env = process.env): string {
+  return shortLabel(shopBreakPickupResumesOn(env))
+}
+
+/** "Thursday 14 January", for running text such as the order email. */
+export function breakDateLong(ymd: string): string {
+  const { weekday, day, month } = dateParts(ymd)
+  return `${weekday} ${day} ${month}`
 }

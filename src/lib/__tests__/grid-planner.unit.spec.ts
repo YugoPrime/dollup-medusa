@@ -91,3 +91,47 @@ describe("chooseGridForDate", () => {
     expect(chooseGridForDate(c, "2026-11-04", new Set(), NOW)).toBeNull()
   })
 })
+
+import type { MedusaContainer } from "@medusajs/framework/types"
+import { GRID_BREAK_SKIP_REASON, planUpcomingGridPosts, skipGridPostOnBreakDay } from "../grid-planner"
+
+// Holiday break (31 Dec – 13 Jan): no grid post, and rows planned before the
+// deploy are marked skipped so the Feed Planner shows the days as empty.
+describe("grid post during the holiday break", () => {
+  function fakeScope(rows: Record<string, { id: string; status: string }>) {
+    const feed = {
+      findByDate: jest.fn(async (date: string) => rows[date] ?? null),
+      markSkipped: jest.fn(async () => {}),
+      createPlanned: jest.fn(),
+    }
+    return { scope: { resolve: () => feed } as unknown as MedusaContainer, feed }
+  }
+
+  it("a break day: a planned row is marked skipped, a posted one is left alone", async () => {
+    const { scope, feed } = fakeScope({
+      "2027-01-02": { id: "fp_1", status: "planned" },
+      "2027-01-03": { id: "fp_2", status: "posted" },
+    })
+    expect(await skipGridPostOnBreakDay(scope, "2027-01-02", {})).toBe(true)
+    expect(await skipGridPostOnBreakDay(scope, "2027-01-03", {})).toBe(true)
+    expect(feed.markSkipped).toHaveBeenCalledTimes(1)
+    expect(feed.markSkipped).toHaveBeenCalledWith("fp_1", GRID_BREAK_SKIP_REASON)
+  })
+
+  it("a normal day: nothing read, nothing touched", async () => {
+    const { scope, feed } = fakeScope({ "2026-12-30": { id: "fp_3", status: "planned" } })
+    expect(await skipGridPostOnBreakDay(scope, "2026-12-30", {})).toBe(false)
+    expect(feed.findByDate).not.toHaveBeenCalled()
+    expect(feed.markSkipped).not.toHaveBeenCalled()
+  })
+
+  it("planning plans nothing on break days and clears rows planned before the deploy", async () => {
+    const { scope, feed } = fakeScope({ "2027-01-02": { id: "fp_1", status: "planned" } })
+    await expect(planUpcomingGridPosts({ scope, today: "2026-12-31", days: 3 })).resolves.toEqual({
+      planned: [],
+      empty: [],
+    })
+    expect(feed.createPlanned).not.toHaveBeenCalled()
+    expect(feed.markSkipped).toHaveBeenCalledWith("fp_1", GRID_BREAK_SKIP_REASON)
+  })
+})

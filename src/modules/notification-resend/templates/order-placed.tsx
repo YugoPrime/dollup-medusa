@@ -10,7 +10,13 @@ import {
   formatMur,
 } from "./_layout"
 import { orderTotalsRows } from "../../../lib/order-totals"
-import { shopBreakActive, shopBreakResumesLabel } from "../../../lib/shop-break"
+import {
+  breakDateLong,
+  shopBreakActive,
+  shopBreakPickupResumesOn,
+  shopBreakResumesLabel,
+  shopBreakResumesOn,
+} from "../../../lib/shop-break"
 
 export type OrderPlacedEmailData = {
   storefrontUrl: string
@@ -35,6 +41,8 @@ export type OrderPlacedEmailData = {
   // 3-bucket version used elsewhere.
   shippingMethodLabel?: string | null
   deliveryDate?: string | null
+  /** When the order was placed, for the holiday-break box. Defaults to the send time. */
+  now?: Date
 }
 
 const fallbackDeliveryLabel: Record<string, string> = {
@@ -95,10 +103,13 @@ export default function OrderPlacedEmail(data: OrderPlacedEmailData) {
   const methodLabel = displayDeliveryLabel(shippingMethodLabel, deliveryMethod)
   const isPickup = isPickupMethod(shippingMethodLabel, deliveryMethod)
   const isPostage = isPostageMethod(shippingMethodLabel, deliveryMethod)
-  // Shop break: the copy below promises movement ("ready for the next step",
-  // "tracking shortly") that isn't happening yet, so say so up front.
-  const onBreak = shopBreakActive()
+  // Holiday break (31 Dec 12:00 – 13 Jan): the copy below promises movement
+  // ("ready for the next step", "tracking shortly") that isn't happening yet,
+  // so say so up front, with both restart dates.
+  const onBreak = shopBreakActive(data.now ?? new Date())
   const resumesLabel = shopBreakResumesLabel()
+  const pickupResumesLong = breakDateLong(shopBreakPickupResumesOn())
+  const deliveryResumesLong = breakDateLong(shopBreakResumesOn())
 
   return (
     <EmailLayout
@@ -116,8 +127,8 @@ export default function OrderPlacedEmail(data: OrderPlacedEmailData) {
       {onBreak ? (
         <Section
           style={{
-            backgroundColor: BRAND.blush,
-            border: `1.5px solid ${BRAND.coralDark}`,
+            backgroundColor: "#F6EBDD",
+            border: "1px solid #D4B47A",
             borderRadius: "8px",
             padding: "16px",
             margin: "16px 0 0 0",
@@ -132,7 +143,7 @@ export default function OrderPlacedEmail(data: OrderPlacedEmailData) {
               margin: "0 0 6px 0",
             }}
           >
-            We&apos;re on a break — your order goes out from {resumesLabel}
+            We&apos;re on a little break: your pieces are set aside
           </Text>
           <Text
             style={{
@@ -142,9 +153,10 @@ export default function OrderPlacedEmail(data: OrderPlacedEmailData) {
               margin: 0,
             }}
           >
-            Delivery and postage both restart on Saturday 17 October. Nothing is
-            posted or delivered before then — we&apos;ll be in touch as soon as
-            yours is on its way. Thank you for waiting.
+            Pick-up at Pereybere reopens {pickupResumesLong}, and delivery and
+            postage restart {deliveryResumesLong}. Nothing is posted or
+            delivered before then. We&apos;ll be in touch as soon as yours is
+            on its way. Thank you for waiting.
           </Text>
         </Section>
       ) : null}
