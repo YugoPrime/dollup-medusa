@@ -1,7 +1,12 @@
 import fs from "node:fs"
 import path from "node:path"
 
-import { AFTERDARK_TEMPLATES } from "../../../lib/afterdark-story"
+import { AFTERDARK_STORIES } from "../../../lib/afterdark-story"
+
+// The door story's two looks, by colour (the other stories: afterdark-more-templates).
+const AFTERDARK_TEMPLATES = Object.fromEntries(
+  AFTERDARK_STORIES.find((story) => story.key === "door")!.variants.map((v) => [v.label, v.template]),
+) as Record<"red" | "black", string>
 
 // The two After Dark "Do not disturb" templates (spec 2026-12-13 §5.1). Forced
 // filler slots render with empty inputs, so the template embeds everything:

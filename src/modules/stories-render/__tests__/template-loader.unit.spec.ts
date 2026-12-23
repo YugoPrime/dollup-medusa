@@ -42,14 +42,25 @@ describe("template-loader", () => {
     // each with a -duo) added.
     // 2026-12-13: After Dark "Do not disturb" stories (afterdark-dnd-red/-black).
     // 2026-12-14: Website Sunday story (website-sunday), every Sunday 09:00.
+    // 2026-12-23: four more After Dark stories (afterdark-cuffs-*, -makeup-*,
+    // -games-ticket-*, -phone-chat).
     const slugs = (await listTemplates(TEMPLATES_ROOT)).map((template) => template.slug)
     expect(slugs).toEqual([
       "advent-door",
       "advent-finale",
       "advent-launch",
       "advent-teaser",
+      "afterdark-cuffs-black",
+      "afterdark-cuffs-pink",
+      "afterdark-cuffs-purple",
+      "afterdark-cuffs-red",
       "afterdark-dnd-black",
       "afterdark-dnd-red",
+      "afterdark-games-ticket-a",
+      "afterdark-games-ticket-b",
+      "afterdark-makeup-bullet",
+      "afterdark-makeup-lipstick",
+      "afterdark-phone-chat",
       "beach-duo",
       "beach-duo-sunset",
       "beach-postcard",

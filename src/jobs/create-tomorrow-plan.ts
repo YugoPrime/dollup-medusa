@@ -172,8 +172,11 @@ export default async function createTomorrowPlan(
       logger.info(
         `[auto-plan] appended After Dark slot ${afterDark.slot_id} (template=${afterDark.template_slug}, time=${afterDark.time}) to plan ${plan.id}`,
       )
+      if (afterDark.sold_out.length > 0) {
+        logger.warn(`[auto-plan] After Dark stories out of the rotation (no stock, or unpublished): ${afterDark.sold_out.join(", ")}`)
+      }
     } else if (afterDark.status === "sold_out") {
-      logger.warn(`[auto-plan] After Dark story skipped for ${planDate}: IS2393 sold out or unpublished`)
+      logger.warn(`[auto-plan] After Dark story skipped for ${planDate}: no stock for any story (or unpublished)`)
     }
   } catch (err) {
     const msg = (err as Error)?.message ?? "addAfterDarkSlot failed"

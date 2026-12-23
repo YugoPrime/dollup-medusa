@@ -1,0 +1,200 @@
+/*
+ * After Dark, four more stories (looks picked by Rahvi, 23 Dec 2026):
+ *   cuffs   "Soft on the inside."                   afterdark-cuffs-black / -pink / -purple / -red
+ *   makeup  "Not every lipstick is for your lips."  afterdark-makeup-lipstick / -bullet
+ *   games   "Admit two" ticket                      afterdark-games-ticket-a / -b
+ *   phone   text thread                             afterdark-phone-chat
+ * Linked after afterdark-dnd.css, which carries the faces (Playfair Display 500 italic,
+ * Inter 600), .ad-canvas, the DM pill, the discreet line and the ad-* keyframes.
+ * Forced filler slots render with empty inputs: every word and picture is in the template.
+ * No product names, prices or codes. Instagram safe zones: no text above y 250 or below y 1680.
+ * Motion: only wrappers move; an element with a static transform is never animated.
+ * `.ad-canvas p { margin: 0 }` is (0,1,1): margins on a <p> need two classes to win.
+ */
+
+/* Wine ground, a soft spotlight that warms up, fine grain. */
+.am-bg {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse 120% 70% at 50% 110%, rgba(0, 0, 0, .55) 0%, rgba(0, 0, 0, 0) 70%),
+    linear-gradient(180deg, #47121f 0%, #3a0e19 46%, #24070f 100%);
+}
+.am-spot {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse 78% 40% at 50% var(--am-spot-y, 40%), rgba(184, 78, 92, .34) 0%, rgba(150, 60, 70, 0) 100%);
+  animation: am-glow 2.6s ease-out both;
+}
+.am-grain { position: absolute; inset: 0; opacity: .5; mix-blend-mode: soft-light; pointer-events: none; }
+
+/* Series mark at the top. */
+.am-mark {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 268px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 28px;
+  font-family: "Playfair Display", Georgia, serif;
+  font-style: italic;
+  font-weight: 500;
+  font-size: 62px;
+  line-height: 1;
+  color: #e6c37e;
+  animation: ad-fade .9s ease-out .1s both;
+}
+.am-mark::before, .am-mark::after { content: ""; width: 150px; height: 2px; background: linear-gradient(90deg, rgba(201, 169, 110, 0), #c9a96e); }
+.am-mark::after { transform: scaleX(-1); }
+.am-age {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 350px;
+  text-align: center;
+  font-size: 26px;
+  font-weight: 600;
+  letter-spacing: .34em;
+  text-indent: .34em;
+  color: #c9a96e;
+  animation: ad-fade .9s ease-out .3s both;
+}
+
+/*
+ * Message block: gold foil lines, a sub line, the DM pill, the discreet line.
+ * --am-t1 is when the first line rises; the rest follow it. --am-shine is the light sweep.
+ */
+.am-msg { position: absolute; left: 0; right: 0; top: var(--am-msg-y); display: flex; flex-direction: column; align-items: center; text-align: center; }
+.am-foil {
+  display: block;
+  font-family: "Playfair Display", Georgia, serif;
+  font-style: italic;
+  font-weight: 500;
+  font-size: var(--am-foil, 120px);
+  line-height: 1.06;
+  letter-spacing: -.01em;
+  padding: 0 24px .08em;
+  background:
+    linear-gradient(100deg, rgba(255, 248, 225, 0) 42%, rgba(255, 248, 225, .9) 50%, rgba(255, 248, 225, 0) 58%) no-repeat,
+    linear-gradient(180deg, #fbe9bd 0%, #e6c37e 42%, #b4893f 74%, #e8c988 100%);
+  background-size: 300% 100%, 100% 100%;
+  background-position: 0% 0, 0 0;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 6px 18px rgba(0, 0, 0, .5));
+  animation: ad-rise .8s ease-out var(--am-t1) both, ad-shine 1.6s ease-in-out var(--am-shine, 3s) both;
+}
+.am-foil + .am-foil { animation-delay: calc(var(--am-t1) + .22s), calc(var(--am-shine, 3s) + .18s); }
+.am-msg .am-sub { margin-top: var(--am-sub-gap, 10px); font-size: 44px; line-height: 1.25; color: #ecdcc0; animation: ad-rise .7s ease-out calc(var(--am-t1) + .5s) both; }
+.am-msg .ad-pill { margin-top: 44px; animation-delay: calc(var(--am-t1) + .7s); }
+.am-msg .ad-discreet { margin-top: 30px; animation-delay: calc(var(--am-t1) + .9s); }
+
+/* One product, big: it settles in, then floats slowly over a soft floor shadow. */
+.am-floor {
+  position: absolute;
+  height: 70px;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at center, rgba(0, 0, 0, .55) 0%, rgba(0, 0, 0, 0) 70%);
+  animation: ad-fade 1.2s ease-out .6s both;
+}
+.am-hero { position: absolute; display: flex; align-items: center; justify-content: center; animation: am-settle 1.5s cubic-bezier(.2, .7, .2, 1) .35s both; }
+.am-float { display: flex; animation: am-float 2.6s ease-in-out 1.9s infinite alternate; }
+.am-hero img { display: block; filter: drop-shadow(0 34px 40px rgba(0, 0, 0, .55)) drop-shadow(0 6px 10px rgba(0, 0, 0, .35)); }
+
+/* ── Cuffs: "Soft on the inside." ── */
+.am-cuffs { --am-spot-y: 37%; --am-msg-y: 1062px; --am-foil: 140px; --am-t1: 1.3s; --am-shine: 3.1s; }
+.am-cuffs .am-floor { left: 150px; top: 940px; width: 780px; }
+.am-cuffs .am-hero { left: 80px; top: 446px; width: 920px; height: 540px; }
+.am-cuffs .am-hero img { width: 920px; height: auto; }
+
+/* ── Makeup: "Not every lipstick is for your lips." (the bullet has its own line) ── */
+.am-makeup { --am-spot-y: 38%; --am-msg-y: 1078px; --am-foil: 110px; --am-sub-gap: 12px; --am-t1: 1.4s; --am-shine: 3.2s; }
+.am-makeup .am-floor { left: 300px; top: 1000px; width: 480px; }
+.am-makeup .am-hero { left: 0; right: 0; top: 418px; height: 624px; animation-name: am-up; }
+.am-makeup .am-hero img { height: 624px; width: auto; }
+.am-makeup--bullet { --am-foil: 128px; --am-sub-gap: 8px; }
+.am-makeup--bullet .am-floor { left: 360px; width: 420px; }
+.am-makeup--bullet .am-hero img { transform: rotate(10deg); }
+
+/* ── Games: the "Admit two" ticket swings in, then sways from its top edge. ── */
+.am-games { --am-spot-y: 42%; --am-msg-y: 1352px; --am-sub-gap: 0px; --am-t1: 1.6s; }
+.am-tk-in { position: absolute; left: 230px; top: 420px; width: 620px; height: 860px; transform-origin: 50% 0; animation: am-tk-in 1.5s cubic-bezier(.25, .7, .25, 1) .3s both; }
+.am-tk-sway { position: absolute; inset: 0; transform-origin: 50% 0; animation: am-sway 2.6s ease-in-out 1.8s infinite alternate; }
+.am-tk { position: absolute; inset: 0; transform: rotate(-4deg); filter: drop-shadow(0 40px 46px rgba(0, 0, 0, .6)) drop-shadow(0 6px 10px rgba(0, 0, 0, .35)); }
+.am-tk > svg { position: absolute; inset: 0; width: 620px; height: 860px; }
+.am-tk-glint { animation: am-tk-glint 1.5s ease-in-out 3.4s both; }
+.am-tk-body { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; text-align: center; }
+.am-tk .am-tk-caps { margin-top: 62px; font-size: 27px; font-weight: 600; letter-spacing: .34em; text-indent: .34em; color: #8b6b3f; }
+.am-tk .am-tk-big { margin-top: 8px; font-family: "Playfair Display", Georgia, serif; font-style: italic; font-weight: 500; font-size: 112px; line-height: 1.05; color: #3b0d18; }
+.am-tk-boxes { position: relative; width: 520px; height: 300px; margin-top: 6px; }
+.am-tk-box { position: absolute; }
+.am-tk-box--l { left: 6px; top: 56px; width: 268px; transform: rotate(-9deg); }
+.am-tk-box--r { left: 300px; top: 8px; height: 286px; transform: rotate(7deg); }
+.am-tk-box img { display: block; filter: drop-shadow(0 12px 12px rgba(60, 20, 20, .35)); animation: am-pop .6s cubic-bezier(.2, .9, .3, 1.2) 1.2s both; }
+.am-tk-box--l img { width: 268px; height: auto; }
+.am-tk-box--r img { height: 286px; width: auto; animation-delay: 1.45s; }
+.am-tk-stub { position: absolute; left: 0; right: 0; top: 678px; }
+.am-tk .am-tk-t1 { font-family: "Playfair Display", Georgia, serif; font-style: italic; font-weight: 500; font-size: 62px; line-height: 1.1; color: #6b1426; }
+.am-tk .am-tk-t2 { margin-top: 12px; font-size: 24px; font-weight: 600; letter-spacing: .3em; text-indent: .3em; color: #8b6b3f; }
+
+/* ── Phone: a text thread; the last reply is typed before it lands. ── */
+.am-phone { --am-spot-y: 36%; --am-msg-y: 1118px; --am-foil: 116px; --am-t1: 3.5s; --am-shine: 5s; }
+.am-thread { position: absolute; left: 84px; right: 84px; top: 436px; display: flex; flex-direction: column; gap: 26px; }
+.am-bb {
+  max-width: 700px;
+  padding: 34px 46px;
+  font-size: 46px;
+  line-height: 1.28;
+  border-radius: 52px;
+  box-shadow: 0 20px 30px rgba(0, 0, 0, .35);
+  animation: am-pop .5s cubic-bezier(.2, .9, .3, 1.2) var(--am-d) both;
+}
+.am-bb--l { align-self: flex-start; background: linear-gradient(180deg, #f6ecd9, #e6d2ae); color: #3b0d18; border-bottom-left-radius: 14px; transform-origin: 0 100%; }
+.am-bb--r { align-self: flex-end; background: linear-gradient(180deg, #8a1c33, #5c1323); color: #f9ecd6; border-bottom-right-radius: 14px; box-shadow: inset 0 0 0 2px rgba(230, 195, 126, .55), 0 20px 30px rgba(0, 0, 0, .35); transform-origin: 100% 100%; }
+.am-b1 { --am-d: .3s; }
+.am-b2 { --am-d: 1.1s; }
+.am-b3 { --am-d: 1.9s; }
+.am-b4 { --am-d: 2.9s; }
+.am-last { position: relative; align-self: flex-end; display: flex; }
+.am-last .am-bb { position: relative; }
+.am-dots {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  gap: 14px;
+  padding: 44px 46px;
+  border-radius: 52px;
+  border-bottom-right-radius: 14px;
+  background: linear-gradient(180deg, #8a1c33, #5c1323);
+  box-shadow: inset 0 0 0 2px rgba(230, 195, 126, .55), 0 20px 30px rgba(0, 0, 0, .35);
+  transform-origin: 100% 100%;
+  animation: am-typing .75s ease-in-out 2.15s both;
+}
+.am-dots i { width: 18px; height: 18px; border-radius: 50%; background: #f1d9b0; animation: am-dot .4s ease-in-out infinite alternate; }
+.am-dots i:nth-child(2) { animation-delay: .14s; }
+.am-dots i:nth-child(3) { animation-delay: .28s; }
+
+@keyframes am-glow { from { opacity: .3; } to { opacity: 1; } }
+@keyframes am-settle { from { opacity: 0; transform: translateY(-46px) scale(1.05); } to { opacity: 1; transform: none; } }
+@keyframes am-up { from { opacity: 0; transform: translateY(70px); } to { opacity: 1; transform: none; } }
+@keyframes am-float { from { transform: translateY(0); } to { transform: translateY(-14px); } }
+@keyframes am-pop { from { opacity: 0; transform: translateY(24px) scale(.86); } to { opacity: 1; transform: none; } }
+@keyframes am-tk-in {
+  0% { opacity: 0; transform: translateY(-80px) rotate(9deg); }
+  30% { opacity: 1; }
+  60% { transform: translateY(0) rotate(-2.4deg); }
+  100% { opacity: 1; transform: translateY(0) rotate(0deg); }
+}
+@keyframes am-sway { from { transform: rotate(0deg); } to { transform: rotate(1.5deg); } }
+@keyframes am-tk-glint { from { transform: translateX(0); } to { transform: translateX(1240px); } }
+@keyframes am-typing {
+  0% { opacity: 0; transform: scale(.8); }
+  22% { opacity: 1; transform: none; }
+  80% { opacity: 1; transform: none; }
+  100% { opacity: 0; transform: none; }
+}
+@keyframes am-dot { from { opacity: .35; transform: translateY(0); } to { opacity: 1; transform: translateY(-8px); } }
