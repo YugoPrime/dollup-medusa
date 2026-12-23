@@ -8,6 +8,7 @@ import { stepAfterInspection } from "../lib/grid-rotation"
 import { alertOnThrow } from "../lib/job-safety"
 import { mauritiusTomorrow } from "../lib/mauritius-date"
 import { isMetaIgConfigured } from "../lib/meta-ig"
+import { isBreakStoryDay, shopBreakResumesLabel } from "../lib/shop-break"
 import {
   isTransientTelegramFailure,
   sendTelegram,
@@ -46,8 +47,8 @@ const PHOTO_ATTEMPTS = 3
  * daily-feed-post will do with the same functions (decideDailyPublishAction,
  * inspectGridRow against tomorrow's stories, stepAfterInspection), so when
  * tomorrow can't go out as planned (nothing planned, already posted or
- * skipped, a failed row, a product problem, Instagram not connected) one short
- * text says what the 18:00 run will do instead. Price and stock are read now;
+ * skipped, a failed row, a product problem, Instagram not connected, a
+ * holiday-break day) one short text says what the 18:00 run will do instead. Price and stock are read now;
  * the 18:00 run reads them again.
  *
  * Silent when FEED_AUTO_PUBLISH isn't "true": nothing posts then. A crash
@@ -111,6 +112,8 @@ async function whatPostsTomorrow(
   scope: MedusaContainer,
   date: string,
 ): Promise<TomorrowNotice | { kind: "post"; row: FeedPostDTO }> {
+  // daily-feed-post returns early on a break day, whatever the plan holds.
+  if (isBreakStoryDay(date)) return { kind: "break", resumesLabel: shopBreakResumesLabel() }
   if (!isMetaIgConfigured()) return { kind: "meta_missing" }
 
   const feed = scope.resolve<FeedPostsModuleService>(FEED_POSTS_MODULE)

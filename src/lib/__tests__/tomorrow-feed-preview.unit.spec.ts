@@ -260,6 +260,16 @@ describe("noticeMessage", () => {
     )
   })
 
+  it("holiday break: nothing posts, says when grid posts restart, nothing to choose", () => {
+    expect(noticeMessage("2027-01-01", { kind: "break", resumesLabel: "Thu 14 Jan" })).toBe(
+      [
+        "🌙 <b>No grid post tomorrow</b> · Fri 1 Jan",
+        "",
+        "Holiday break: nothing posts at 18:00. Grid posts restart Thu 14 Jan.",
+      ].join("\n"),
+    )
+  })
+
   it("escapes the product name and falls back to the product id", () => {
     const named = row({ product_snapshot: { name: "Bow & Lace", handle: "bow-lace" } })
     expect(noticeMessage(DATE, { kind: "posted", row: named })).toContain("\nBow &amp; Lace\n")

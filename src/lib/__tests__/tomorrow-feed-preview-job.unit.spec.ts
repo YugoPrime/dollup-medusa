@@ -256,6 +256,46 @@ describe("tomorrow-feed-preview job", () => {
     expect(sendTelegramPhotos).not.toHaveBeenCalled()
   })
 
+  const BREAK_NOTICE = (day: string) =>
+    [
+      `🌙 <b>No grid post tomorrow</b> · ${day}`,
+      "",
+      "Holiday break: nothing posts at 18:00. Grid posts restart Thu 14 Jan.",
+    ].join("\n")
+
+  it("holiday break: the evening before the first break day says so, without reading the plan", async () => {
+    setNow("2026-12-30T16:00:00Z") // 20:00 Wed 30 Dec, Mauritius: tomorrow is 31 Dec, the first break day
+    const { scope, feed } = fakeContainer(null)
+
+    await tomorrowFeedPreview(scope)
+
+    expect(feed.findByDate).not.toHaveBeenCalled()
+    expect(inspectGridRow).not.toHaveBeenCalled()
+    expect(sendTelegramPhotos).not.toHaveBeenCalled()
+    expect(telegramTexts()).toEqual([BREAK_NOTICE("Thu 31 Dec")])
+  })
+
+  it("holiday break: a row planned on a break day is not previewed as going out", async () => {
+    setNow("2027-01-04T16:00:00Z") // 20:00 Mon 4 Jan, Mauritius
+    const { scope } = fakeContainer({ ...PLANNED_ROW, post_date: "2027-01-05" })
+
+    await tomorrowFeedPreview(scope)
+
+    expect(sendTelegramPhotos).not.toHaveBeenCalled()
+    expect(telegramTexts()).toEqual([BREAK_NOTICE("Tue 5 Jan")])
+  })
+
+  it("holiday break: on 13 Jan the 14 Jan post is previewed as usual", async () => {
+    setNow("2027-01-13T16:00:00Z") // 20:00 Wed 13 Jan, Mauritius: tomorrow grid posts restart
+    const { scope, feed } = fakeContainer({ ...PLANNED_ROW, post_date: "2027-01-14" })
+
+    await tomorrowFeedPreview(scope)
+
+    expect(feed.findByDate).toHaveBeenCalledWith("2027-01-14")
+    expect(sendTelegramPhotos).toHaveBeenCalledTimes(1)
+    expect(jest.mocked(sendTelegramPhotos).mock.calls[0][1]?.caption).toContain("📅 Tomorrow's grid post · Thu 14 Jan, 18:00")
+  })
+
   it("Instagram not connected: says nothing can post, without reading the plan", async () => {
     jest.mocked(isMetaIgConfigured).mockReturnValue(false)
     const { scope, feed } = fakeContainer(PLANNED_ROW)
