@@ -1,4 +1,5 @@
 import { sortSizes } from "../../lib/feed-size-label"
+import { isBreakStoryDay } from "../../lib/shop-break"
 import { classifyImageKind, stripUploadCode, type ImageKind } from "../stories/image-kind"
 import type { ProductSnapshot, SnapshotVariant } from "../stories/snapshot"
 import {
@@ -833,11 +834,14 @@ export function pickTemplate(
   ctx?: PickContext,
 ): PickedRender | null {
   if (!snapshot) return null
-  // Lingerie picks (Naughty List included) carry the After Dark line.
+  // Lingerie picks (Naughty List included) carry the After Dark line, except
+  // on holiday-break days (31 Dec – 13 Jan), when After Dark is off too.
+  // Every render path (batch/cloud, auto-render, local) comes through here.
+  const line = ctx?.planDate && isBreakStoryDay(ctx.planDate) ? undefined : ctx?.lingerieLine
   return withLingerieLine(
     pickTemplateBase(snapshot, slotIndex, pickedSoFar, ctx),
     snapshot,
-    ctx?.lingerieLine,
+    line,
   )
 }
 

@@ -2327,6 +2327,12 @@ describe("After Dark line on lingerie (spec 2026-12-13-after-dark-story-design.m
     expect(d26.text_overrides.afterdark_line).toBe(LINE)
   })
 
+  it("no line on holiday-break days (31 Dec – 13 Jan), back on 14 Jan", () => {
+    const at = (planDate: string) => pickTemplate(naughty, 0, new Map(), { planDate, lingerieLine: LINE })!
+    expect(at("2026-12-30").text_overrides.afterdark_line).toBe(LINE)
+    expect(at("2027-01-02").text_overrides).not.toHaveProperty("afterdark_line")
+    expect(at("2027-01-14").text_overrides.afterdark_line).toBe(LINE)
+  })
   it("no lingerieLine in the context = no line", () => {
     const d26 = pickTemplate(naughty, 0, new Map(), { planDate: "2026-12-26" })!
     expect(d26.text_overrides).not.toHaveProperty("afterdark_line")

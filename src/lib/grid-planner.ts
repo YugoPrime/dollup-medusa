@@ -30,6 +30,7 @@ import {
   type RotationKey,
 } from "./grid-rotation"
 import { addDaysToMauritiusDate } from "./mauritius-date"
+import { isBreakStoryDay } from "./shop-break"
 import { isUniqueViolation } from "./db-errors"
 import { createStoryPickDeps } from "./story-pick-deps"
 import { murPriceContext } from "./pricing-context"
@@ -234,10 +235,34 @@ export async function planGridPostForDate(args: {
   return { ok: true, row, rotation: choice.rotation }
 }
 
+/** Why a grid row planned for a holiday-break day was not posted. */
+export const GRID_BREAK_SKIP_REASON = "holiday break: no grid post"
+
+/**
+ * Holiday break (31 Dec – 13 Jan, see shop-break.ts): no grid post. On a break
+ * day this marks a row still `planned` for it as skipped (one planned before
+ * this rule shipped), so the Feed Planner shows the day as not posting and
+ * its product goes back into the pool, and returns true. Rows in any other
+ * status are left as they are. On a normal day it reads nothing and returns
+ * false.
+ */
+export async function skipGridPostOnBreakDay(
+  scope: Scope,
+  date: string,
+  env: Record<string, string | undefined> = process.env,
+): Promise<boolean> {
+  if (!isBreakStoryDay(date, env)) return false
+  const feed = scope.resolve<FeedPostsModuleService>(FEED_POSTS_MODULE)
+  const row = await feed.findByDate(date)
+  if (row?.status === "planned") await feed.markSkipped(row.id, GRID_BREAK_SKIP_REASON)
+  return true
+}
+
 /**
  * Keeps the next `days` days (tomorrow onward) planned. Days that already have
  * a row are left alone; planned one at a time, in order, from one shared
- * context so each day's rotation follows the previous one.
+ * context so each day's rotation follows the previous one. Holiday-break days
+ * are never planned (skipGridPostOnBreakDay).
  */
 export async function planUpcomingGridPosts(args: {
   scope: Scope
@@ -251,6 +276,7 @@ export async function planUpcomingGridPosts(args: {
   let ctx: GridContext | null = null
   for (let i = 1; i <= days; i++) {
     const date = addDaysToMauritiusDate(args.today, i)
+    if (await skipGridPostOnBreakDay(args.scope, date)) continue
     if (await feed.findByDate(date)) continue
     ctx = ctx ?? (await loadGridContext(args.scope, args.today))
     const result = await planGridPostForDate({ scope: args.scope, postDate: date, ctx })

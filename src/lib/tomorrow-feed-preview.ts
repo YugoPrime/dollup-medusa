@@ -54,6 +54,8 @@ export type TomorrowNotice =
   | { kind: "not_retried"; row: FeedPostDTO; problem: GridRowProblem }
   /** Failed earlier, product still fine: 18:00 tries it again. */
   | { kind: "retry"; row: FeedPostDTO }
+  /** A holiday-break day (shop-break.ts): 18:00 posts nothing; resumesLabel is "Thu 14 Jan". */
+  | { kind: "break"; resumesLabel: string }
 
 /** A Mauritius date, "2026-11-27" → "Fri 27 Nov". */
 export function formatMuDay(date: string): string {
@@ -197,6 +199,13 @@ export function noticeMessage(date: string, notice: TomorrowNotice): string {
         product(notice.row),
         notice.row.error ? `Error: ${escapeTelegramHtml(clip(notice.row.error, ERROR_MAX))}` : null,
         `At ${PUBLISH_TIME} it will be tried again.`,
+      ]
+      break
+    case "break":
+      lines = [
+        head("🌙", "No grid post tomorrow"),
+        "",
+        `Holiday break: nothing posts at ${PUBLISH_TIME}. Grid posts restart ${notice.resumesLabel}.`,
       ]
       break
   }

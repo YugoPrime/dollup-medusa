@@ -24,6 +24,7 @@
  */
 
 import { mauritiusToday } from "./mauritius-date"
+import { isBreakStoryDay } from "./shop-break"
 
 export type AfterDarkStoryKey = "door" | "cuffs" | "makeup" | "games" | "phone"
 
@@ -144,6 +145,10 @@ export function resolveAfterDarkForDate(
   if (from == null) return null
   const plan = isoDateToUtcMs(planDate)
   if (plan == null) return null
+  // No After Dark during the holiday break (31 Dec – 13 Jan). This one rule
+  // drives planning and publishing alike, so a slot planned before the
+  // break code was deployed is skipped too (shouldSkipAfterDarkPublish).
+  if (isBreakStoryDay(planDate.trim(), env)) return null
 
   const diff = Math.round((plan - from) / DAY_MS)
   if (diff < 0 || diff % 2 !== 0) return null
