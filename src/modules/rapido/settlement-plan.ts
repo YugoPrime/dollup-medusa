@@ -37,7 +37,8 @@ export type RapidoStatement = {
   lines: {
     orderNumber: string
     date: string
-    customerPaid: "Cash" | "Juice"
+    /** Split = part cash, part Juice (the statement gives no breakdown per order). */
+    customerPaid: "Cash" | "Juice" | "Split"
     cod: number
   }[]
   prepaidOrderNumbers: string[]
@@ -51,7 +52,7 @@ export type SettlementLine = {
   orderNumber: string
   orderId: string | null
   displayId: number | null
-  customerPaid: "Cash" | "Juice"
+  customerPaid: "Cash" | "Juice" | "Split"
   cod: number
   methodFrom: string | null
   methodTo: string | null
@@ -281,8 +282,8 @@ export function validateStatement(input: unknown): RapidoStatement | { error: st
     if (typeof l.date !== "string" || !DAY.test(l.date)) {
       return { error: `line ${l.orderNumber}: date must be yyyy-mm-dd` }
     }
-    if (l.customerPaid !== "Cash" && l.customerPaid !== "Juice") {
-      return { error: `line ${l.orderNumber}: customer paid must be Cash or Juice` }
+    if (l.customerPaid !== "Cash" && l.customerPaid !== "Juice" && l.customerPaid !== "Split") {
+      return { error: `line ${l.orderNumber}: customer paid must be Cash, Juice or Split` }
     }
     if (!isNum(l.cod) || l.cod < 0) {
       return { error: `line ${l.orderNumber}: COD must be a positive amount` }

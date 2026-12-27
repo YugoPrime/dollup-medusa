@@ -365,6 +365,11 @@ describe("validateStatement", () => {
     expect(validateStatement(statement())).toEqual(statement())
   })
 
+  it("accepts an order paid part cash, part Juice (Split)", () => {
+    const s = { ...statement(), lines: [{ ...statement().lines[0], customerPaid: "Split" as const }] }
+    expect(validateStatement(s)).toEqual(s)
+  })
+
   it.each([
     ["no statement no", { statementNo: "" }],
     ["a bad via", { via: "cheque" }],
