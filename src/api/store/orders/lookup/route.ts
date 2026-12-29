@@ -2,7 +2,7 @@ import type {
   MedusaResponse,
   MedusaStoreRequest,
 } from "@medusajs/framework/http"
-import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
+import { ContainerRegistrationKeys, Modules } from "@medusajs/framework/utils"
 
 /**
  * POST /store/orders/lookup
@@ -26,17 +26,14 @@ import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
  * are real.
  */
 
+// No totals here: query.graph silently drops "+total" (guests saw "Total Rs 0",
+// 29 Dec 2026), and plain "total" makes it drop items.quantity. See TOTALS.
 const ORDER_FIELDS = [
   "id",
   "display_id",
   "status",
   "fulfillment_status",
   "currency_code",
-  // Medusa v2 order totals are calculated fields — without a "+" prefix
-  // query.graph returns 0/null instead of the real values.
-  "+subtotal",
-  "+total",
-  "+shipping_total",
   "metadata",
   "created_at",
   "updated_at",
@@ -61,6 +58,8 @@ const ORDER_FIELDS = [
   "fulfillments.shipped_at",
   "fulfillments.delivered_at",
 ]
+
+const TOTALS = ["item_total", "shipping_total", "subtotal", "total"] as const
 
 function normalizePhone(input: string): string {
   const digits = input.replace(/\D/g, "")
@@ -118,5 +117,10 @@ export const POST = async (req: MedusaStoreRequest, res: MedusaResponse) => {
     return
   }
 
-  res.json({ order })
+  const calculated = await req.scope
+    .resolve(Modules.ORDER)
+    .retrieveOrder(order.id, { select: ["id", ...TOTALS] })
+  const totals = Object.fromEntries(TOTALS.map((key) => [key, Number(calculated[key])]))
+
+  res.json({ order: { ...order, ...totals } })
 }

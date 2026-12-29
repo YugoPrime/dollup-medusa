@@ -3,6 +3,8 @@ import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 import { JWT } from "google-auth-library"
 import { sheets as sheetsClient } from "@googleapis/sheets"
 
+import { dueAfterVoucher, orderVoucherMur } from "../lib/gift-voucher"
+
 const SPREADSHEET_ID = process.env.GOOGLE_SHEETS_SPREADSHEET_ID
 const SA_KEY = process.env.GOOGLE_DRIVE_SA_KEY
 const LOOKBACK_DAYS = 90
@@ -286,7 +288,8 @@ export async function runExport(container: MedusaContainer): Promise<ExportResul
       typeof meta.payment_method === "string" ? meta.payment_method : ""
     const pointOfSale =
       typeof meta.point_of_sale === "string" ? meta.point_of_sale : ""
-    const saleType = meta.sale_type === "paid" ? "Paid" : ""
+    const coveredByVoucher = orderVoucherMur(meta) > 0 && dueAfterVoucher(total, meta) === 0
+    const saleType = meta.sale_type === "paid" || coveredByVoucher ? "Paid" : ""
     const status = typeof meta.dm_status === "string" ? meta.dm_status : ""
     const orderNumber =
       o.display_id != null ? `#${o.display_id}` : `#${o.id}`

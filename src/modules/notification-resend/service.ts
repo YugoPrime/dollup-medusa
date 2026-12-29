@@ -45,6 +45,13 @@ import ReviewPhotoApprovedEmail, {
   type ReviewPhotoApprovedEmailData,
 } from "./templates/review-photo-approved"
 
+import {
+  GiftVoucherReadyEmail,
+  GiftVoucherRequestedEmail,
+  type GiftVoucherEmailData,
+} from "./templates/gift-voucher"
+import { formatRs } from "../../lib/gift-voucher"
+
 export enum EmailTemplate {
   ORDER_PLACED = "order-placed",
   ORDER_SHIPPED = "order-shipped",
@@ -57,6 +64,8 @@ export enum EmailTemplate {
   PREORDER_RESERVATION_EXPIRED = "preorder-reservation-expired",
   REVIEW_REQUEST = "review-request",
   REVIEW_PHOTO_APPROVED = "review-photo-approved",
+  GIFT_VOUCHER_REQUESTED = "gift-voucher-requested",
+  GIFT_VOUCHER_READY = "gift-voucher-ready",
 }
 
 // Moved to src/lib/sendable-email.ts so the notification-health job can share
@@ -108,6 +117,10 @@ const renderers: Record<EmailTemplate, TemplateRenderer> = {
       ReviewPhotoApprovedEmail,
       data as ReviewPhotoApprovedEmailData,
     ),
+  [EmailTemplate.GIFT_VOUCHER_REQUESTED]: (data) =>
+    React.createElement(GiftVoucherRequestedEmail, data as GiftVoucherEmailData),
+  [EmailTemplate.GIFT_VOUCHER_READY]: (data) =>
+    React.createElement(GiftVoucherReadyEmail, data as GiftVoucherEmailData),
 }
 
 const defaultSubjects: Record<EmailTemplate, (data: unknown) => string> = {
@@ -154,6 +167,14 @@ const defaultSubjects: Record<EmailTemplate, (data: unknown) => string> = {
   [EmailTemplate.REVIEW_REQUEST]: (data) =>
     `How do you like your order #${(data as ReviewRequestEmailData).displayId}?`,
   [EmailTemplate.REVIEW_PHOTO_APPROVED]: () => "Your photo points are in",
+  [EmailTemplate.GIFT_VOUCHER_REQUESTED]: (data) => {
+    const d = data as GiftVoucherEmailData
+    return `Gift voucher ${d.reference}: pay ${formatRs(d.amountMur)} to get it`
+  },
+  [EmailTemplate.GIFT_VOUCHER_READY]: (data) => {
+    const d = data as GiftVoucherEmailData
+    return `Your ${formatRs(d.amountMur)} gift voucher${d.recipientName ? ` for ${d.recipientName}` : ""} is ready`
+  },
 }
 
 export type ResendNotificationOptions = {

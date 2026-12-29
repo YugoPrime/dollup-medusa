@@ -6,6 +6,7 @@ import {
   ContainerRegistrationKeys,
   Modules,
 } from "@medusajs/framework/utils"
+import { dueAfterVoucher, orderVoucherMur } from "../lib/gift-voucher"
 import { computeDeposit } from "../lib/preorder-deposit"
 
 const ADMIN_URL =
@@ -196,6 +197,11 @@ export default async function telegramOnOrderPlaced({
     lines.push(`Subtotal:  ${formatMUR(subtotal)}`)
     lines.push(`Shipping:  ${formatMUR(shipping)}`)
     lines.push(`💰 <b>TOTAL: ${formatMUR(total)}</b>`)
+    const voucher = orderVoucherMur(metadata)
+    if (voucher > 0) {
+      lines.push(`🎁 Gift voucher: −${formatMUR(voucher)}`)
+      lines.push(`👉 <b>LEFT TO PAY: ${formatMUR(dueAfterVoucher(total, metadata))}</b>`)
+    }
     lines.push("")
     lines.push(
       `🔗 <a href="${ADMIN_URL}/orders/${order.id}">Open in admin</a>`,

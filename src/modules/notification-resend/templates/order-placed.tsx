@@ -30,6 +30,8 @@ export type OrderPlacedEmailData = {
   }>
   shippingTotal: number
   total: number
+  /** Paid with a gift voucher: comes off what is left to pay, not off the total. */
+  giftVoucherMur?: number
   shippingAddress: {
     address_1?: string | null
     city?: string | null
@@ -100,6 +102,8 @@ export default function OrderPlacedEmail(data: OrderPlacedEmailData) {
   // Listed subtotal, then what promotions / rewards took off, so the rows add
   // up to the total (Website Sunday spec 2026-12-14 §5).
   const rows = orderTotalsRows(items, shippingTotal, total)
+  const giftVoucher = Math.min(data.giftVoucherMur ?? 0, total)
+  const toPay = total - giftVoucher
   const methodLabel = displayDeliveryLabel(shippingMethodLabel, deliveryMethod)
   const isPickup = isPickupMethod(shippingMethodLabel, deliveryMethod)
   const isPostage = isPostageMethod(shippingMethodLabel, deliveryMethod)
@@ -251,6 +255,12 @@ export default function OrderPlacedEmail(data: OrderPlacedEmailData) {
           value={shippingTotal > 0 ? formatMur(shippingTotal) : "Free"}
         />
         <StatRow label="Total" value={formatMur(total)} emphasized />
+        {giftVoucher > 0 ? (
+          <>
+            <StatRow label="Gift voucher" value={`-${formatMur(giftVoucher)}`} />
+            <StatRow label="Left to pay" value={formatMur(toPay)} emphasized />
+          </>
+        ) : null}
       </Section>
 
       <Section style={{ padding: "20px 0 0 0" }}>
@@ -292,7 +302,7 @@ export default function OrderPlacedEmail(data: OrderPlacedEmailData) {
         ) : null}
       </Section>
 
-      {isPostage ? (
+      {isPostage && toPay > 0 ? (
         <Section
           style={{
             backgroundColor: BRAND.blush,

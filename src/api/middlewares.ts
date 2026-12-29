@@ -6,6 +6,9 @@ import { inboundSecretOk } from "../lib/inbound-email/hook-auth"
 
 import { REVIEW_RATE_LIMITS, reviewRateLimit } from "../lib/review-rate-limit"
 
+/** Per IP, per 10 minutes. */
+const GIFT_VOUCHER_RATE_LIMITS = { request: 6, apply: 20 }
+
 // Runs BEFORE raw() on /hooks/inbound-email so an unauthenticated caller can't
 // make the server buffer a 26 MB body. The route re-checks (defence in depth).
 export function inboundEmailAuth(
@@ -147,6 +150,18 @@ export default defineMiddlewares({
       methods: ["POST"],
       bodyParser: { sizeLimit: "3mb" },
       middlewares: [reviewRateLimit(REVIEW_RATE_LIMITS.photo)],
+    },
+    {
+      // Gift voucher request: each one alerts the team, so keep it to a few per IP.
+      matcher: "/store/gift-vouchers",
+      methods: ["POST"],
+      middlewares: [reviewRateLimit(GIFT_VOUCHER_RATE_LIMITS.request)],
+    },
+    {
+      // Trying a code at checkout. 31^12 codes can't be guessed; this stops the noise.
+      matcher: "/store/gift-vouchers/apply",
+      methods: ["POST"],
+      middlewares: [reviewRateLimit(GIFT_VOUCHER_RATE_LIMITS.apply)],
     },
     {
       // Bookmarklet route lives under /hooks/* because /admin/* and /store/*
