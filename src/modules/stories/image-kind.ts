@@ -98,11 +98,13 @@ export function classifyImageKind(url: string): ImageKind {
 // Medusa's file upload appends `-<26-character code>` (a ULID, Crockford
 // base32: no I, L, O or U) to every file name, so `IS2494-red-b.jpg` is stored
 // as `IS2494-red-b-01M8CWZ9KTB4NZDPXJS4BWTHFH.jpg`. classifyImageKind reads that
-// code as the role and calls every such photo a front. The Christmas dress
-// picker strips the code first (spec 2026-12-02-xmas-fullscreen-rotation);
-// every other caller still classifies the raw name, on purpose: reading the
-// new batch's back photos everywhere would also put lingerie backs into the
-// normal story designs, which is Rahvi's call.
+// code as the role and calls every such photo a front. Three pickers strip
+// the code first: the Christmas dress looks (spec
+// 2026-12-02-xmas-fullscreen-rotation), and since 2026-12-30 the beach family
+// and the 3-colour rail (spec 2026-12-30-story-looks-beach-colour: Rahvi asked
+// for the back photo in both). Every other caller still classifies the raw
+// name, on purpose: reading the new batch's back photos everywhere would also
+// put lingerie backs into the other story designs, which is Rahvi's call.
 const UPLOAD_CODE = /^[0-9A-HJKMNP-TV-Z]{26}$/i
 
 /**

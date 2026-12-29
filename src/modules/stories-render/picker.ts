@@ -114,14 +114,17 @@ const TWO_COLOR_FRONT_ROTATION = [
   "swipe-through-2color",
 ] as const
 
-// 3+ colors. product-3colors needs a clean back; color-mood-rail (added
-// 2026-05-21) is the side-rail layout that shows 3 color thumbs WITHOUT
-// needing a back shot. Picker uses color-mood-rail as a fallback when no back
-// is available, and rotates between the two when a back exists so the daily
-// feed isn't always the 2×2 flip.
+// 3+ colors. product-3colors needs a clean back; the rail is the side layout
+// that works WITHOUT one: one big photo, then small arches. The picker uses
+// the rail as a fallback when product-3colors can't run, and rotates between
+// the two when both can so the daily feed isn't always the 2×2 flip.
+// 2026-12-30: color-mood-rail-v2 replaced color-mood-rail (added 2026-05-21),
+// which showed the big photo's colour again as its first arch. v2 shows that
+// colour's back photo there instead, when it has one (see pickColorRail). The
+// old template folder stays for stories already planned with it.
 const THREE_COLOR_ROTATION = [
   "product-3colors",
-  "color-mood-rail",
+  "color-mood-rail-v2",
 ] as const
 
 /**
@@ -259,10 +262,23 @@ const EMPTY_SET: ReadonlySet<string> = new Set()
 
 /**
  * A photo's role read past Medusa's upload code (`IS2494-red-b-01M8….jpg` →
- * back). Only the Christmas dress picker uses it; every other pick still reads
- * the raw name (see stripUploadCode for why).
+ * back). Used by the Christmas dress picker, the beach family and the 3-colour
+ * rail (pickColorRail); every other pick still reads the raw name (see
+ * stripUploadCode for why).
  */
 const kindPastUploadCode = (url: string): ImageKind => classifyImageKind(stripUploadCode(url))
+
+/**
+ * A photo's name without folder, upload code, extension and front/back suffix,
+ * lower-cased: `…/IS2524-red-b-01M8….jpg` and `…/IS2524-red-01M8….jpg` both
+ * give `is2524-red`. Two photos with the same stem are the front and the back
+ * of the same colour.
+ */
+function photoStem(url: string): string {
+  const clean = stripUploadCode(url).split("?")[0].split("#")[0]
+  const name = clean.slice(clean.lastIndexOf("/") + 1).replace(/\.[a-z0-9]+$/i, "")
+  return name.replace(/-(b|back|front)$/i, "").toLowerCase()
+}
 
 /**
  * Returns the clean "-b" back shot for the variant, or null. NEVER returns a
@@ -430,22 +446,21 @@ function buildTextOverrides(
       if (sku) out.sku = sku
       return out
     }
-    case "color-mood-rail": {
-      out.price = price
-      // Per-color size pills — variants_in_stock[0..2] map to color_a/b/c slots
-      // in the rail layout, so each color shows its OWN available sizes.
+    case "color-mood-rail-v2": {
+      // pickColorRail passes a snapshot whose variants_in_stock is
+      // [lead, b, c]: the lead colour's name and sizes ride on the big photo,
+      // the two others sit under their arches. A colour with no name sends ""
+      // so the template's placeholder name can never show. No sku: the layout
+      // shows none.
       const colors = snapshot.variants_in_stock
-      out.size_a = sizesForVariant(colors[0], 22)
-      out.size_b = sizesForVariant(colors[1], 22)
-      out.size_c = sizesForVariant(colors[2], 22)
+      out.price = price
       out.product_name = productNameLabel(snapshot, 28)
-      const a = colorLabel(colors[0], 18)
-      const b = colorLabel(colors[1], 18)
-      const c = colorLabel(colors[2], 18)
-      if (a) out.color_a_label = a
-      if (b) out.color_b_label = b
-      if (c) out.color_c_label = c
-      if (sku) out.sku = sku
+      out.hero_label = colorLabel(colors[0], 18) ?? ""
+      out.hero_size = sizesForVariant(colors[0], 22)
+      out.color_b_label = colorLabel(colors[1], 18) ?? ""
+      out.size_b = sizesForVariant(colors[1], 22)
+      out.color_c_label = colorLabel(colors[2], 18) ?? ""
+      out.size_c = sizesForVariant(colors[2], 22)
       return out
     }
     case "product-2colors":
@@ -519,8 +534,8 @@ function buildTextOverrides(
     case "xmas-bauble-cream":
     case "xmas-list":
     case "xmas-list-blush":
-    case "beach-postcard":
-    case "beach-postcard-sunset":
+    case "beach-tide":
+    case "beach-glow":
     case "party-edit":
     case "party-edit-champagne": {
       out.product_name = productNameLabel(snapshot, 40)
@@ -591,12 +606,26 @@ function christmasTint(
   return pickedSoFar ? leastUsed(open, pickedSoFar) : rotation[slotIndex % rotation.length]
 }
 
-/** One seasonal family: its one-colour and two-colour tints, and whether its layouts show a back photo. */
-type SeasonalFamily = { one: readonly string[]; two: readonly string[]; withBack: boolean }
+/**
+ * One seasonal family: its one-colour and two-colour layouts (the picker takes
+ * the least used), whether they show a back photo, and whether photo roles are
+ * read past Medusa's upload code.
+ */
+type SeasonalFamily = {
+  one: readonly string[]
+  two: readonly string[]
+  withBack: boolean
+  pastUploadCode?: boolean
+}
 
 /** Lingerie shows front photos only: its back photos never go in this design (spec part 2, §5.3). */
 const NAUGHTY_LIST: SeasonalFamily = { one: LIST_ONE_ROTATION, two: LIST_TWO_ROTATION, withBack: false }
-const BEACH_DAY: SeasonalFamily = { one: BEACH_ONE_ROTATION, two: BEACH_TWO_ROTATION, withBack: true }
+/**
+ * Beachwear reads roles past the upload code (2026-12-30): every beach piece
+ * was uploaded through Medusa, so by raw name none of them had a back photo,
+ * and the first photo in the list was taken as the front whatever it showed.
+ */
+const BEACH_DAY: SeasonalFamily = { one: BEACH_ONE_ROTATION, two: BEACH_TWO_ROTATION, withBack: true, pastUploadCode: true }
 const PARTY: SeasonalFamily = { one: PARTY_ONE_ROTATION, two: PARTY_TWO_ROTATION, withBack: true }
 
 /**
@@ -604,8 +633,9 @@ const PARTY: SeasonalFamily = { one: PARTY_ONE_ROTATION, two: PARTY_TWO_ROTATION
  * distinct fronts → the family's two-colour layout; otherwise its one-colour
  * layout on the lead colour. The back photo is passed only when the family
  * shows one and the piece has one (no back → the template hides its frame).
- * Null when both tints of the needed layout are at today's cap. The caller
- * adds the date-dependent lines.
+ * A family that reads past the upload code picks its own lead front, and is
+ * null when the lead colour has no true front. Null too when every layout of
+ * the needed kind is at today's cap. The caller adds the date-dependent lines.
  */
 function pickSeasonal(
   family: SeasonalFamily,
@@ -615,27 +645,77 @@ function pickSeasonal(
   pickedSoFar: Map<string, number> | undefined,
 ): PickedRender | null {
   const colors = snapshot.variants_in_stock
+  const kindOf = family.pastUploadCode ? kindPastUploadCode : classifyImageKind
+  const lead = family.pastUploadCode ? pickFront(colors[0], EMPTY_SET, kindOf) : leadFront
+  if (!lead) return null
   if (colors.length === 2 && colorLabel(colors[0], 18) && colorLabel(colors[1], 18)) {
-    const b = pickFront(colors[1], new Set([leadFront]))
+    const b = pickFront(colors[1], new Set([lead]), kindOf)
     if (b) {
       const slug = christmasTint(family.two, slotIndex, pickedSoFar)
       if (!slug) return null
-      const used = new Set([leadFront, b])
-      const back = family.withBack ? pickBack(colors[0], used) ?? pickBackFromAnyOther(colors, 0, used) : null
+      const used = new Set([lead, b])
+      const back = family.withBack
+        ? pickBack(colors[0], used, kindOf) ?? pickBackFromAnyOther(colors, 0, used, kindOf)
+        : null
       return {
         template_slug: slug,
-        slot_inputs: { front_a: leadFront, front_b: b, ...(back ? { back } : {}) },
+        slot_inputs: { front_a: lead, front_b: b, ...(back ? { back } : {}) },
         text_overrides: buildTextOverrides(slug, snapshot),
       }
     }
   }
   const slug = christmasTint(family.one, slotIndex, pickedSoFar)
   if (!slug) return null
-  const back = family.withBack ? pickBack(colors[0], new Set([leadFront])) : null
+  const back = family.withBack ? pickBack(colors[0], new Set([lead]), kindOf) : null
   return {
     template_slug: slug,
-    slot_inputs: { front: leadFront, ...(back ? { back } : {}) },
+    slot_inputs: { front: lead, ...(back ? { back } : {}) },
     text_overrides: buildTextOverrides(slug, snapshot),
+  }
+}
+
+/**
+ * The 3-colour rail (color-mood-rail-v2): one big photo, then that colour's
+ * own back photo when it has one, then two other colours. The big photo's
+ * colour is never shown again in the small ones.
+ *
+ * Photo roles are read past Medusa's upload code. Each colour in stock claims
+ * a front in order, so colour rows that share a photo list never repeat one.
+ * The lead is the first colour whose list holds the back of its own front
+ * (same file name apart from the -b / -back suffix: a row can hold other
+ * colours' photos, see partitionImagesForVariant), else the first colour with
+ * a front. The two others are the first two remaining colours with a front.
+ * Null when fewer than three colours have a front of their own.
+ */
+function pickColorRail(snapshot: ProductSnapshot): PickedRender | null {
+  const taken = new Set<string>()
+  const withFront: Array<{ variant: SnapshotVariant; front: string }> = []
+  for (const variant of snapshot.variants_in_stock) {
+    const front = pickFront(variant, taken, kindPastUploadCode)
+    if (!front) continue
+    taken.add(front)
+    withFront.push({ variant, front })
+  }
+  if (withFront.length < 3) return null
+
+  const ownBack = (c: { variant: SnapshotVariant; front: string }): string | null => {
+    const stem = photoStem(c.front)
+    return (
+      c.variant.image_urls.find(
+        (url) => !taken.has(url) && kindPastUploadCode(url) === "back" && photoStem(url) === stem,
+      ) ?? null
+    )
+  }
+  const lead = withFront.find((c) => ownBack(c)) ?? withFront[0]
+  const back = ownBack(lead)
+  const [b, c] = withFront.filter((x) => x !== lead)
+  return {
+    template_slug: "color-mood-rail-v2",
+    slot_inputs: { hero: lead.front, ...(back ? { back } : {}), color_b: b.front, color_c: c.front },
+    text_overrides: buildTextOverrides("color-mood-rail-v2", {
+      ...snapshot,
+      variants_in_stock: [lead.variant, b.variant, c.variant],
+    }),
   }
 }
 
@@ -781,9 +861,11 @@ function pickSeasonalDesign(
     return withLines(pickSeasonal(NAUGHTY_LIST, snapshot, leadFront, slotIndex, pickedSoFar), { advent_line: adventLineFor(planDate) })
   }
   if (isBeachPiece(snapshot, planDate)) {
-    return withLines(pickSeasonal(BEACH_DAY, snapshot, leadFront, slotIndex, pickedSoFar), {
+    const beach = pickSeasonal(BEACH_DAY, snapshot, leadFront, slotIndex, pickedSoFar)
+    // Golden hour (beach-glow) has a slim card with no line under the button
+    return withLines(beach, {
       kicker: beachKickerFor(planDate),
-      beach_line: beachLineFor(planDate),
+      ...(beach?.template_slug === "beach-glow" ? {} : { beach_line: beachLineFor(planDate) }),
     })
   }
   return null
@@ -804,14 +886,16 @@ function pickSeasonalDesign(
  *   0. Seasonal designs (ctx.planDate, tag and category — see christmas.ts):
  *      Christmas dresses (full-screen xmas-frame / -tag / -card looks, rotating
  *      by day, 1–25 Dec — see pickXmasDress), lingerie (xmas-list*, 1–25 Dec,
- *      front photos only), beachwear (beach-*, 1 Dec to 28 Feb) and party
- *      dresses (party-edit*, tag `party`, from 1 Dec). On sale → "on-sale";
+ *      front photos only), beachwear (beach-tide / beach-glow taking turns,
+ *      beach-duo for two colours, 1 Dec to 28 Feb) and party dresses
+ *      (party-edit*, tag `party`, from 1 Dec). On sale → "on-sale";
  *      1–2 colours → the family's layout (capped); 3+ colours fall through. A
  *      dress that is both Christmas and party alternates. Runs ahead of the
  *      daily cutout guarantee.
  *   1. compare_at_price set + above current price → "on-sale" (exempt from cap)
- *   2. 3+ colors with backs → "product-3colors" (exempt from cap — only
- *      template that can show 3 colors at once)
+ *   2. 3+ colors → "product-3colors" (needs a back) and the rail
+ *      "color-mood-rail-v2" take turns; the rail alone when there is no back
+ *      by raw name (both exempt from the cap)
  *   3. 2 colors → "product-2colors" / "product-2colors-front" (capped)
  *   4. 1 color with front + back → rotate ONE_COLOR_FRONT_BACK_ROTATION
  *      (capped; picks least-used template in the pool when cap map present)
@@ -887,7 +971,7 @@ function pickTemplateBase(
   // product of the day claims cutout-spotlight, hijacking on-sale / new-arrival
   // / 1-color-front-back. Multi-color products are intentionally excluded —
   // cutout-spotlight is an editorial single-product layout; multi-color
-  // products belong in product-2colors / product-3colors / color-mood-rail.
+  // products belong in product-2colors / product-3colors / the colour rail.
   // Cost: days where every cutout-eligible product is multi-color ship zero
   // cutouts. Tradeoff accepted 2026-05-26.
   const cutoutUrlEarly = pickCutout(colors)
@@ -913,52 +997,41 @@ function pickTemplateBase(
 
   // 3+ colors. Both templates in THREE_COLOR_ROTATION are exempt from the cap
   // — capping multi-color stories would misrepresent products with 3+ colors.
-  // Rotation order:
-  //   - back available → round-robin product-3colors ↔ color-mood-rail
-  //     (color-mood-rail ignores the back; product-3colors needs it)
-  //   - no back available → force color-mood-rail (front-only layout)
+  //   - product-3colors (2×2 flip): the first three colours' fronts and a
+  //     back, all by raw file name, as before
+  //   - the rail (pickColorRail): three colours with a front of their own,
+  //     roles read past the upload code; it shows a back only when it has one
+  //   - both can run → they take turns; only one can → that one; neither →
+  //     fall through to the 2-colour designs
   if (colors.length >= 3) {
+    const rail = pickColorRail(snapshot)
+
     const a = leadFront
     const b = pickFront(colors[1], new Set([a]))
     const fronts3 = new Set([a, b].filter((x): x is string => !!x))
     const c = pickFront(colors[2], fronts3)
-    if (a && b && c) {
-      const usedFor3 = new Set([a, b, c])
-      const back =
-        pickBack(colors[0], usedFor3) ??
-        pickBackFromAnyOther(colors, 0, usedFor3)
+    const usedFor3 = new Set([a, b, c].filter((x): x is string => !!x))
+    const back =
+      b && c ? pickBack(colors[0], usedFor3) ?? pickBackFromAnyOther(colors, 0, usedFor3) : null
+    const flip: PickedRender | null =
+      b && c && back
+        ? {
+            template_slug: "product-3colors",
+            slot_inputs: { front_a: a, front_b: b, front_c: c, back },
+            text_overrides: buildTextOverrides("product-3colors", snapshot),
+          }
+        : null
 
-      // If no back exists, color-mood-rail is the only valid 3-color layout.
-      if (!back) {
-        return {
-          template_slug: "color-mood-rail",
-          slot_inputs: { hero: a, color_a: a, color_b: b, color_c: c },
-          text_overrides: buildTextOverrides("color-mood-rail", snapshot),
-        }
-      }
-
-      // Rotate when a back is available. With pickedSoFar use least-used so
-      // both templates land roughly evenly; otherwise alternate by slotIndex
-      // parity (test back-compat — old tests expected product-3colors).
-      const slug = pickedSoFar
-        ? leastUsed(THREE_COLOR_ROTATION, pickedSoFar)
+    if (flip && rail) {
+      // With pickedSoFar use least-used so both templates land roughly evenly;
+      // otherwise alternate by slotIndex parity (even slot → product-3colors).
+      const flipTurn = pickedSoFar
+        ? leastUsed(THREE_COLOR_ROTATION, pickedSoFar) === "product-3colors"
         : slotIndex % 2 === 0
-          ? "product-3colors"
-          : "color-mood-rail"
-
-      if (slug === "color-mood-rail") {
-        return {
-          template_slug: "color-mood-rail",
-          slot_inputs: { hero: a, color_a: a, color_b: b, color_c: c },
-          text_overrides: buildTextOverrides("color-mood-rail", snapshot),
-        }
-      }
-      return {
-        template_slug: "product-3colors",
-        slot_inputs: { front_a: a, front_b: b, front_c: c, back },
-        text_overrides: buildTextOverrides("product-3colors", snapshot),
-      }
+      return flipTurn ? flip : rail
     }
+    const only = flip ?? rail
+    if (only) return only
   }
 
   if (colors.length >= 2) {
