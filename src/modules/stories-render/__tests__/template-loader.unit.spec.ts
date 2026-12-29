@@ -46,6 +46,8 @@ describe("template-loader", () => {
     // -games-ticket-*, -phone-chat).
     // 2026-12-30: big-photo beach looks (beach-tide, beach-glow); the small
     // postcard pair stays for stories already planned with it.
+    // 2026-12-30: color-mood-rail-v2 (back photo first, no repeated colour);
+    // color-mood-rail stays for stories already planned with it.
     const slugs = (await listTemplates(TEMPLATES_ROOT)).map((template) => template.slug)
     expect(slugs).toEqual([
       "advent-door",
@@ -72,6 +74,7 @@ describe("template-loader", () => {
       "bigprice-cutout-hero",
       "cardflip-front-back",
       "color-mood-rail",
+      "color-mood-rail-v2",
       "customer-review",
       "cutout-spotlight",
       "cutout-spotlight-v2",

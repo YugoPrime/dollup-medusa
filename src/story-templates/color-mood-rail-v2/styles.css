@@ -1,0 +1,87 @@
+/* color-mood-rail-v2 (30 Dec 2026): color-mood-rail without the repeat. Same
+ * look; what changed:
+ *  - the big photo's colour is never shown again in the small ones; its name and
+ *    sizes ride on the big photo instead;
+ *  - the first small photo is the back of the big photo's colour, then the two
+ *    other colours. No back photo: that arch is gone and the two colours grow;
+ *  - hearts and sparkles are drawn shapes, not font characters (the cloud
+ *    renderer has no font for them and shows empty boxes);
+ *  - with the After Dark band on, the bottom block lifts clear of it. */
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html, body { width: 1080px; height: 1920px; overflow: hidden; }
+
+.canvas { width: 1080px; height: 1920px; background: linear-gradient(150deg, #fdeef0 0%, #fae0e3 50%, #f6cdd3 100%); position: relative; overflow: hidden; }
+.bg-curve { position: absolute; top: 0; right: 0; width: 60%; height: 100%; background: linear-gradient(160deg, #fdeef0 0%, #f3c4cd 100%); border-radius: 100% 0 0 50% / 50% 0 0 50%; opacity: 0.6; animation: curveBreathe 6s ease-in-out infinite; }
+.leaf-l { position: absolute; left: 20px; top: 280px; width: 200px; height: 380px; opacity: 0.32; background: repeating-linear-gradient(85deg, transparent 0 18px, #d49aa6 18px 19px); border-radius: 30% 70% 40% 60%; transform: rotate(-15deg); animation: leafSway 7s ease-in-out infinite; }
+
+/* drawn heart: <svg class="hrt"> filled, <svg class="hrt line"> outline */
+.hrt { display: inline-block; width: 1em; height: 1em; fill: currentColor; stroke: none; vertical-align: -.12em; }
+.hrt.line { fill: none; stroke: currentColor; stroke-width: 2.2; }
+/* drawn sparkle */
+.spk { display: inline-block; width: 1em; height: 1em; background: currentColor; clip-path: polygon(50% 0%, 61% 39%, 100% 50%, 61% 61%, 50% 100%, 39% 61%, 0% 50%, 39% 39%); }
+
+.deco { position: absolute; color: #d99aa6; opacity: 0.35; font-size: 36px; line-height: 1; animation: heartFloat 5s ease-in-out infinite; }
+.deco.h1 { top: 250px; left: 84px; }
+.deco.h2 { top: 1400px; left: 56px; font-size: 28px; animation-delay: -1.5s; }
+
+.scene { position: absolute; inset: 0; padding: 70px 60px calc(56px + var(--ad-lift, 0px)); display: flex; flex-direction: column; gap: 22px; }
+.brand-head { display: flex; justify-content: center; animation: rise 0.7s ease-out 0.1s both; }
+
+.headline { font-family: var(--dub-font-display); font-weight: 700; font-size: 56px; color: #3d2a2a; line-height: 1.05; letter-spacing: -0.5px; position: relative; white-space: nowrap; }
+.line-a { display: inline; margin-right: 10px; }
+.line-b { display: inline; font-style: italic; font-size: 52px; color: #c47589; }
+.underline { display: block; width: 280px; height: 6px; background: linear-gradient(90deg, #e8a7b5 0%, transparent 100%); border-radius: 3px; margin-top: 6px; animation: drawLine 0.7s ease-out 1.2s both; transform-origin: left; }
+
+.grid { flex: 1; display: grid; grid-template-columns: 1fr 360px; gap: 36px; min-height: 0; }
+
+/* ---------- big photo ---------- */
+.hero-col { display: flex; flex-direction: column; align-items: center; gap: 10px; min-height: 0; animation: softRise 0.6s ease-out 0s both; }
+.hero-arch { width: 100%; flex: 1; min-height: 0; background: linear-gradient(180deg, #ffe7eb 0%, #fcd4dc 100%); border-radius: 280px 280px 28px 28px; border: 2px solid #f0c5cf; overflow: hidden; position: relative; box-shadow: 0 24px 50px rgba(196,117,137,0.18); }
+.hero { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; animation: zoomHero 7s ease-out both; }
+
+/* the big photo's own colour and sizes, on the photo */
+.hero-tag { position: absolute; left: 50%; bottom: 26px; transform: translateX(-50%); display: flex; align-items: baseline; gap: 16px; padding: 13px 30px; border-radius: 999px; background: rgba(255,255,255,0.95); border: 2px solid #f0c5cf; box-shadow: 0 10px 22px rgba(196,117,137,0.24); white-space: nowrap; }
+.ht-name { font-family: var(--dub-font-display); font-weight: 700; font-size: 30px; color: #3d2a2a; letter-spacing: 1px; }
+.ht-size { font-family: var(--dub-font-body); font-weight: 700; font-size: 22px; color: #c47589; letter-spacing: 3px; }
+.ht-size:empty { display: none; }
+
+.product-name { font-family: var(--dub-font-display); font-weight: 700; font-size: 46px; line-height: 1.08; color: #3d2a2a; letter-spacing: 0.5px; text-align: center; text-wrap: balance; animation: rise 0.6s ease-out 1.0s both; }
+.price { font-family: var(--dub-font-display); font-style: italic; font-weight: 700; font-size: 60px; line-height: 1.05; color: #c47589; letter-spacing: 1px; animation: rise 0.6s ease-out 1.2s both; }
+
+/* ---------- small photos ---------- */
+.rail { display: flex; flex-direction: column; gap: 12px; min-height: 0; }
+.rail-title { font-family: var(--dub-font-display); font-weight: 700; font-size: 30px; color: #3d2a2a; text-align: center; animation: rise 0.6s ease-out 0.4s both; }
+.rail-underline { display: block; width: 60px; height: 2px; background: #c47589; margin: 6px auto 0; }
+.thumb { display: flex; flex-direction: column; align-items: center; gap: 5px; animation: thumbRise 0.7s cubic-bezier(.45,1.6,.45,1) both; }
+.thumb.t1 { animation-delay: 0.05s; }
+.thumb.t2 { animation-delay: 0.20s; }
+.thumb.t3 { animation-delay: 0.35s; }
+.thumb-arch { width: 260px; height: 318px; background: #fff; border-radius: 130px 130px 16px 16px; border: 2px solid #f0c5cf; box-shadow: 0 10px 22px rgba(196,117,137,0.18); overflow: hidden; }
+.thumb-arch img { width: 100%; height: 100%; object-fit: cover; display: block; }
+/* a back photo often has plain margins top and bottom: zoom past them */
+.thumb.back .thumb-arch img { transform: scale(1.32); }
+.thumb-label { font-family: var(--dub-font-display); font-weight: 700; font-size: 26px; color: #3d2a2a; letter-spacing: 1px; margin-top: 4px; }
+.thumb-size { font-family: var(--dub-font-body); font-weight: 700; font-size: 20px; color: #c47589; letter-spacing: 3px; white-space: nowrap; }
+.thumb-size:empty { display: none; }
+
+/* ---------- no back photo: the two other colours only, bigger ---------- */
+#root:has(img[data-hf-image="back"]:not([src])) .thumb.back { display: none; }
+#root:has(img[data-hf-image="back"]:not([src])) .thumb .thumb-arch { width: 300px; height: 512px; border-radius: 150px 150px 18px 18px; }
+
+/* ---------- button and address ---------- */
+.cta { align-self: center; background: linear-gradient(90deg, #f4b6c2 0%, #e995a4 100%); color: #3d2a2a; padding: 22px 76px; border-radius: 999px; font-family: var(--dub-font-display); font-weight: 700; font-size: 36px; letter-spacing: 1px; box-shadow: 0 14px 28px rgba(233,149,164,0.45); animation: rise 0.7s ease-out 1.5s both, ctaPulse 2.4s ease-in-out 2.6s infinite; display: inline-flex; align-items: center; gap: 16px; }
+.cta .hrt { color: #c0392b; animation: heartBeat 1.4s ease-in-out infinite; }
+.footer-line { display: flex; align-items: center; justify-content: center; gap: 16px; color: #c47589; font-size: 18px; animation: rise 0.6s ease-out 1.7s both; }
+.footer-url { font-family: var(--dub-font-body); font-weight: 700; font-size: 24px; color: #3d2a2a; letter-spacing: 3px; }
+
+@keyframes rise { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes softRise { from { transform: translateY(14px); } to { transform: translateY(0); } }
+@keyframes drawLine { 0% { transform: scaleX(0); opacity: 0; } 100% { transform: scaleX(1); opacity: 1; } }
+@keyframes heartBeat { 0%, 100% { transform: scale(1); } 25% { transform: scale(1.18); } 50% { transform: scale(1); } 75% { transform: scale(1.12); } }
+@keyframes zoomHero { from { transform: scale(1.08); } to { transform: scale(1); } }
+@keyframes thumbRise { 0% { transform: translateX(40px) scale(0.94); } 100% { transform: translateX(0) scale(1); } }
+@keyframes ctaPulse { 0%, 100% { transform: scale(1); box-shadow: 0 14px 28px rgba(233,149,164,0.45); } 50% { transform: scale(1.035); box-shadow: 0 20px 38px rgba(233,149,164,0.65); } }
+@keyframes curveBreathe { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.04); } }
+@keyframes leafSway { 0%, 100% { transform: rotate(-15deg); } 50% { transform: rotate(-11deg) translateY(-6px); } }
+@keyframes heartFloat { 0%, 100% { transform: translateY(0); opacity: 0.35; } 50% { transform: translateY(-18px); opacity: 0.5; } }

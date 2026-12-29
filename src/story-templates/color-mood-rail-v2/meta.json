@@ -1,0 +1,110 @@
+{
+  "slug": "color-mood-rail-v2",
+  "name": "Color Mood Rail · Back first, then the other colours",
+  "category": "single-product-multi-image",
+  "duration_seconds": 7,
+  "wave": 1,
+  "slots": [
+    {
+      "id": "hero",
+      "hint": "front",
+      "label": "Big photo (front of the lead colour)",
+      "required": true
+    },
+    {
+      "id": "back",
+      "hint": "back",
+      "label": "Back of the lead colour (first small photo)",
+      "required": false
+    },
+    {
+      "id": "color_b",
+      "hint": "front",
+      "label": "Second colour (small photo)",
+      "required": true
+    },
+    {
+      "id": "color_c",
+      "hint": "front",
+      "label": "Third colour (small photo)",
+      "required": true
+    }
+  ],
+  "text_overrides": [
+    {
+      "id": "headline_a",
+      "default": "Same style,",
+      "max_chars": 22
+    },
+    {
+      "id": "headline_b",
+      "default": "different mood",
+      "max_chars": 22
+    },
+    {
+      "id": "available_label",
+      "default": "Also in",
+      "max_chars": 18
+    },
+    {
+      "id": "hero_label",
+      "default": "Pink",
+      "max_chars": 18
+    },
+    {
+      "id": "hero_size",
+      "default": "S · M · L",
+      "max_chars": 22
+    },
+    {
+      "id": "back_label",
+      "default": "Back view",
+      "max_chars": 18
+    },
+    {
+      "id": "color_b_label",
+      "default": "Sage",
+      "max_chars": 18
+    },
+    {
+      "id": "color_c_label",
+      "default": "Black",
+      "max_chars": 18
+    },
+    {
+      "id": "size_b",
+      "default": "S · M · L",
+      "max_chars": 22
+    },
+    {
+      "id": "size_c",
+      "default": "S · M · L",
+      "max_chars": 22
+    },
+    {
+      "id": "product_name",
+      "default": "Product Name",
+      "max_chars": 28
+    },
+    {
+      "id": "price",
+      "default": "Rs.0",
+      "max_chars": 12
+    },
+    {
+      "id": "cta",
+      "default": "Choose your color",
+      "max_chars": 24
+    },
+    {
+      "id": "footer_url",
+      "default": "dollupboutique.com",
+      "max_chars": 32
+    },
+    {
+      "id": "afterdark_line",
+      "default": "",
+      "max_chars": 70
+    }
+  ]
+}

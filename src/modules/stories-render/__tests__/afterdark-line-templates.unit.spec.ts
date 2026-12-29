@@ -30,8 +30,8 @@ describe("After Dark band on the Naughty List", () => {
 })
 
 describe("After Dark band on product templates", () => {
-  it("walks exactly the 42 product templates", () => {
-    expect(slugs).toHaveLength(42)
+  it("walks exactly the 43 product templates", () => {
+    expect(slugs).toHaveLength(43)
   })
 
   const withBand = [...slugs, ...NAUGHTY_LIST]
