@@ -222,6 +222,9 @@ module.exports = defineConfig({
     {
       resolve: "./src/modules/wishlist-signals",
     },
+    {
+      resolve: "./src/modules/gift-voucher",
+    },
     // Notification module — local 'feed' for admin UI + Resend for email.
     {
       resolve: "@medusajs/medusa/notification",

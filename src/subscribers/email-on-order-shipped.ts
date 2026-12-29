@@ -8,6 +8,7 @@ import {
 } from "@medusajs/framework/utils"
 import type { INotificationModuleService } from "@medusajs/framework/types"
 
+import { dueAfterVoucher, orderVoucherMur } from "../lib/gift-voucher"
 import { EmailTemplate } from "../modules/notification-resend/service"
 import type { OrderShippedEmailData } from "../modules/notification-resend/templates/order-shipped"
 import {
@@ -127,10 +128,11 @@ export default async function emailOnOrderShipped({
       return
     }
 
-    const isPaid = detectIsPaid(
-      metadata,
-      (order as { payment_status?: unknown }).payment_status,
-    )
+    const giftVoucherMur = orderVoucherMur(metadata)
+    const isPaid =
+      detectIsPaid(metadata, (order as { payment_status?: unknown }).payment_status) ||
+      // Covered by the voucher: nothing left to pay.
+      (giftVoucherMur > 0 && dueAfterVoucher(Number(order.total ?? 0), metadata) === 0)
 
     const data: OrderShippedEmailData = {
       storefrontUrl: STOREFRONT_URL,
@@ -163,6 +165,7 @@ export default async function emailOnOrderShipped({
       subtotal: Number(order.subtotal ?? 0),
       shippingTotal: Number(order.shipping_total ?? 0),
       total: Number(order.total ?? 0),
+      giftVoucherMur,
     }
 
     const notificationService = container.resolve<INotificationModuleService>(

@@ -8,6 +8,7 @@ import {
 } from "@medusajs/framework/utils"
 import type { INotificationModuleService } from "@medusajs/framework/types"
 
+import { orderVoucherMur } from "../lib/gift-voucher"
 import { EmailTemplate } from "../modules/notification-resend/service"
 import type { OrderPlacedEmailData } from "../modules/notification-resend/templates/order-placed"
 
@@ -116,6 +117,7 @@ export default async function emailOnOrderPlaced({
       // property — only loyalty-award.ts's direct Number() cast works.
       shippingTotal: Number(order.shipping_total ?? 0),
       total: Number(order.total ?? 0),
+      giftVoucherMur: orderVoucherMur(metadata),
       shippingAddress: {
         address_1: (order.shipping_address?.address_1 as string | null) ?? null,
         city: (order.shipping_address?.city as string | null) ?? null,

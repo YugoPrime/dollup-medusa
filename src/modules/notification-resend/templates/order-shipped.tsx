@@ -39,6 +39,8 @@ export type OrderShippedEmailData = {
   subtotal: number
   shippingTotal: number
   total: number
+  /** Paid with a gift voucher: comes off what is left to pay, not off the total. */
+  giftVoucherMur?: number
 }
 
 const PICKUP_ADDRESS = "Royal Road, Pereybere, Mauritius (next to the public beach)"
@@ -154,6 +156,7 @@ export default function OrderShippedEmail(data: OrderShippedEmailData) {
     total,
   } = data
 
+  const giftVoucher = Math.min(data.giftVoucherMur ?? 0, total)
   const isPickup = isPickupMethod(shippingMethodLabel, deliveryMethod)
   const isPostage = isPostageMethod(shippingMethodLabel, deliveryMethod)
   const isHomeDelivery = isHomeDeliveryMethod(shippingMethodLabel, deliveryMethod)
@@ -418,6 +421,14 @@ export default function OrderShippedEmail(data: OrderShippedEmailData) {
           value={shippingTotal > 0 ? formatMur(shippingTotal) : "Free"}
         />
         <StatRow label="Total" value={formatMur(total)} emphasized />
+        {giftVoucher > 0 ? (
+          <>
+            <StatRow label="Gift voucher" value={`-${formatMur(giftVoucher)}`} />
+            {!isPaid ? (
+              <StatRow label="Left to pay" value={formatMur(total - giftVoucher)} emphasized />
+            ) : null}
+          </>
+        ) : null}
       </Section>
 
       <Paragraph>
