@@ -44,6 +44,8 @@ describe("template-loader", () => {
     // 2026-12-14: Website Sunday story (website-sunday), every Sunday 09:00.
     // 2026-12-23: four more After Dark stories (afterdark-cuffs-*, -makeup-*,
     // -games-ticket-*, -phone-chat).
+    // 2026-12-30: big-photo beach looks (beach-tide, beach-glow); the small
+    // postcard pair stays for stories already planned with it.
     const slugs = (await listTemplates(TEMPLATES_ROOT)).map((template) => template.slug)
     expect(slugs).toEqual([
       "advent-door",
@@ -63,8 +65,10 @@ describe("template-loader", () => {
       "afterdark-phone-chat",
       "beach-duo",
       "beach-duo-sunset",
+      "beach-glow",
       "beach-postcard",
       "beach-postcard-sunset",
+      "beach-tide",
       "bigprice-cutout-hero",
       "cardflip-front-back",
       "color-mood-rail",

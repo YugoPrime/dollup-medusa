@@ -1,0 +1,79 @@
+/* beach-glow (30 Dec 2026): the photo fills the whole screen and drifts slowly.
+ * Sunlight sweeps across it, and the back photo fades in through the light. A
+ * "beach day" seal turns in the corner (its first words are the kicker). The
+ * words sit in one frosted sand card.
+ * Timeline (7 s): the change runs 3.3–4.2 s.
+ * No back photo: the second sweep and the Front/Back tab are off, the front stays. */
+
+.xm-canvas { --bd-sea: #3FB8B0; --bd-sea-dk: #137E79; background: #EFE6DA; }
+
+/* ---------- the photos ---------- */
+.stage { position: absolute; inset: 0; z-index: 1; overflow: hidden; }
+.slide { position: absolute; inset: 0; overflow: hidden; background: #EFE6DA; }
+.slide img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 40%; display: block; }
+.s1 img { animation: bg-drift 4.4s ease-out both; }
+.s2 { animation: bg-in .9s ease-in-out 3.3s both; }
+.s2 img { animation: bg-drift2 3.7s ease-out 3.3s both; }
+
+/* ---------- sunlight ---------- */
+.sunwash { position: absolute; inset: 0; z-index: 2; mix-blend-mode: screen; background: radial-gradient(70% 42% at 100% 0%, rgba(255,206,140,.62), rgba(255,206,140,0) 72%); animation: bg-breathe 5s ease-in-out infinite; }
+.glare { position: absolute; z-index: 2; left: 0; top: 0; width: 2160px; height: 1920px; mix-blend-mode: screen; opacity: 0;
+  background: linear-gradient(104deg, rgba(255,236,200,0) 36%, rgba(255,236,200,.5) 47%, rgba(255,246,226,.78) 50%, rgba(255,236,200,.5) 53%, rgba(255,236,200,0) 64%); }
+.g1 { animation: bg-sweep 1.7s ease-in-out .15s both; }
+.g2 { animation: bg-sweep 1.5s ease-in-out 3s both; }
+
+/* ---------- the turning seal ---------- */
+.seal { position: absolute; z-index: 4; right: 46px; top: 214px; width: 204px; height: 204px; border-radius: 50%;
+  background: rgba(253,246,234,.86); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
+  box-shadow: 0 0 0 2px rgba(255,255,255,.75), 0 14px 30px rgba(60,30,10,.22); animation: bg-pop .7s cubic-bezier(.3,1.4,.5,1) .6s both; }
+.seal .ring { position: absolute; inset: 0; animation: bg-spin 16s linear infinite; }
+.seal .ring text { font-family: "Inter", sans-serif; font-weight: 700; font-size: 19px; letter-spacing: .06em; text-transform: uppercase; fill: #A8412F; }
+.seal .sun { position: absolute; left: 56px; top: 56px; animation: bg-spin 24s linear infinite reverse; }
+
+/* ---------- the card: slim, so it hides as little of the outfit as it can ---------- */
+.card { position: absolute; z-index: 5; left: 36px; right: 36px; bottom: 240px; padding: 34px 36px 26px; border-radius: 40px;
+  background: rgba(253,244,230,.84); -webkit-backdrop-filter: blur(22px) saturate(1.1); backdrop-filter: blur(22px) saturate(1.1);
+  border: 2px solid rgba(255,255,255,.8); box-shadow: 0 22px 46px rgba(60,30,10,.24);
+  animation: bg-cardIn .8s cubic-bezier(.2,.8,.3,1) .2s both; }
+.cname { font-size: 50px; line-height: 1.06; text-align: left; text-wrap: balance; }
+.row3 { display: flex; flex-wrap: wrap; align-items: center; column-gap: 22px; row-gap: 12px; margin-top: 12px; }
+.price { font-family: "Playfair Display", serif; font-weight: 700; font-size: 70px; line-height: 1; color: var(--xm-coral-dk); }
+.sz { background: #fff; border: 2px solid var(--bd-sea); color: var(--xm-ink); font-weight: 700; font-size: 25px; letter-spacing: .08em; text-transform: uppercase; padding: 11px 22px; border-radius: 999px; white-space: nowrap; }
+.sku { font-weight: 600; font-size: 23px; letter-spacing: .08em; color: var(--xm-muted); white-space: nowrap; }
+.btn { margin-left: auto; display: flex; align-items: center; gap: 14px; background: var(--xm-ink); color: var(--xm-cream); border-radius: 999px; padding: 20px 30px; }
+.btn span { font-weight: 700; font-size: 24px; letter-spacing: .14em; text-transform: uppercase; white-space: nowrap; }
+.btn .arr { display: block; width: 14px; height: 14px; border-top: 4px solid #FDBF82; border-right: 4px solid #FDBF82; transform: rotate(45deg); animation: bg-nudge 1.6s ease-in-out 1.5s infinite; }
+
+/* which photo is on screen: a small tab on the card's top edge */
+.tab { position: absolute; left: 30px; top: -34px; display: flex; align-items: center; gap: 16px; padding: 12px 24px; border-radius: 999px;
+  background: #FDF8F7; border: 2px solid var(--bd-sea); box-shadow: 0 6px 16px rgba(20,60,70,.18); }
+.cl { display: grid; justify-items: start; }
+.c { grid-area: 1 / 1; font-weight: 700; font-size: 24px; letter-spacing: .2em; text-transform: uppercase; color: var(--xm-ink); white-space: nowrap; }
+.ca { animation: bg-a 7s linear both; }
+.cb { animation: bg-b 7s linear both; }
+.dots { display: flex; gap: 8px; }
+.d { display: block; width: 12px; height: 12px; border-radius: 99px; background: rgba(26,18,18,.22); }
+.d1 { animation: bg-dot1 7s linear both; }
+.d2 { animation: bg-dot2 7s linear both; }
+
+/* ---------- no back photo: the front stays for the whole story ---------- */
+.canvas:has(img[data-hf-image="back"]:not([src])) .s2,
+.canvas:has(img[data-hf-image="back"]:not([src])) .g2,
+.canvas:has(img[data-hf-image="back"]:not([src])) .tab { display: none; }
+.canvas:has(img[data-hf-image="back"]:not([src])) .s1 img { animation: bg-drift 7s ease-out both; }
+
+/* ---------- keyframes ---------- */
+@keyframes bg-drift { from { transform: scale(1.13) translate(1.6%, 1%); } to { transform: scale(1.03) translate(0, 0); } }
+@keyframes bg-drift2 { from { transform: scale(1.13) translate(-1.6%, 1%); } to { transform: scale(1.03) translate(0, 0); } }
+@keyframes bg-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes bg-breathe { 0%, 100% { opacity: .75; } 50% { opacity: 1; } }
+@keyframes bg-sweep { 0% { opacity: 0; transform: translateX(-1500px); } 20% { opacity: 1; } 80% { opacity: 1; } 100% { opacity: 0; transform: translateX(420px); } }
+@keyframes bg-pop { from { opacity: 0; transform: scale(.6) rotate(-30deg); } to { opacity: 1; transform: none; } }
+@keyframes bg-spin { to { transform: rotate(360deg); } }
+@keyframes bg-cardIn { from { opacity: 0; transform: translateY(60px); } to { opacity: 1; transform: none; } }
+@keyframes bg-nudge { 0%, 100% { transform: rotate(45deg) translate(0, 0); } 50% { transform: rotate(45deg) translate(5px, -5px); } }
+/* of 7 s: 3.6 s = 51.43 %, 4.0 s = 57.14 % */
+@keyframes bg-a { 0%, 51.43% { opacity: 1; } 57.14%, 100% { opacity: 0; } }
+@keyframes bg-b { 0%, 51.43% { opacity: 0; } 57.14%, 100% { opacity: 1; } }
+@keyframes bg-dot1 { 0%, 51.43% { width: 34px; background: var(--xm-coral-dk); } 57.14%, 100% { width: 12px; background: rgba(26,18,18,.22); } }
+@keyframes bg-dot2 { 0%, 51.43% { width: 12px; background: rgba(26,18,18,.22); } 57.14%, 100% { width: 34px; background: var(--xm-coral-dk); } }
