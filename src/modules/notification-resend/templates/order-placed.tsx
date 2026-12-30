@@ -14,7 +14,8 @@ import {
   breakDateLong,
   shopBreakActive,
   shopBreakPickupResumesOn,
-  shopBreakResumesLabel,
+  shopBreakPostageResumesLabel,
+  shopBreakPostageResumesOn,
   shopBreakResumesOn,
 } from "../../../lib/shop-break"
 
@@ -109,10 +110,12 @@ export default function OrderPlacedEmail(data: OrderPlacedEmailData) {
   const isPostage = isPostageMethod(shippingMethodLabel, deliveryMethod)
   // Holiday break (31 Dec 12:00 – 13 Jan): the copy below promises movement
   // ("ready for the next step", "tracking shortly") that isn't happening yet,
-  // so say so up front, with both restart dates.
+  // so say so up front, with the three restart dates (postage is posted with
+  // pick-up, a day before home delivery).
   const onBreak = shopBreakActive(data.now ?? new Date())
-  const resumesLabel = shopBreakResumesLabel()
+  const postageResumesLabel = shopBreakPostageResumesLabel()
   const pickupResumesLong = breakDateLong(shopBreakPickupResumesOn())
+  const postageResumesLong = breakDateLong(shopBreakPostageResumesOn())
   const deliveryResumesLong = breakDateLong(shopBreakResumesOn())
 
   return (
@@ -157,10 +160,11 @@ export default function OrderPlacedEmail(data: OrderPlacedEmailData) {
               margin: 0,
             }}
           >
-            Pick-up at Pereybere reopens {pickupResumesLong}, and delivery and
-            postage restart {deliveryResumesLong}. Nothing is posted or
-            delivered before then. We&apos;ll be in touch as soon as yours is
-            on its way. Thank you for waiting.
+            Pick-up at Pereybere reopens {pickupResumesLong}. Postage orders
+            are posted from {postageResumesLong}. Home delivery restarts{" "}
+            {deliveryResumesLong}. Nothing is posted or delivered before then.
+            We&apos;ll be in touch as soon as yours is on its way. Thank you
+            for waiting.
           </Text>
         </Section>
       ) : null}
@@ -334,7 +338,7 @@ export default function OrderPlacedEmail(data: OrderPlacedEmailData) {
             Your order will be processed only once payment is received. If
             you've already paid,{" "}
             {onBreak
-              ? `you'll get an update with tracking once we're back on ${resumesLabel}.`
+              ? `you'll get an update with tracking once we're back on ${postageResumesLabel}.`
               : "you'll get an update with tracking shortly."}
           </Text>
           <Text
