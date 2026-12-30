@@ -2,7 +2,7 @@ import { medusaIntegrationTestRunner } from "@medusajs/test-utils"
 import { Modules } from "@medusajs/framework/utils"
 import { createProductCategoriesWorkflow } from "@medusajs/medusa/core-flows"
 import { websiteSundayDeps } from "../../src/jobs/website-sunday-window"
-import { ensureWebsiteSunday } from "../../src/lib/website-sunday"
+import { WEBSITE_SUNDAY_EXCLUDED_PRODUCT_IDS, ensureWebsiteSunday } from "../../src/lib/website-sunday"
 
 jest.setTimeout(240 * 1000)
 
@@ -48,8 +48,13 @@ medusaIntegrationTestRunner({
         ])
         const am = promo.application_method!
         expect([am.type, am.target_type, am.allocation, Number(am.value)]).toEqual(["percentage", "items", "across", 10])
-        expect(am.target_rules!.map((r) => [r.attribute, r.operator, r.values!.map((v) => v.value)])).toEqual([
+        // Rule and value order are not kept by the database: compare sorted.
+        const targetRules = am.target_rules!
+          .map((r) => [r.attribute, r.operator, r.values!.map((v) => v.value).sort()])
+          .sort((a, b) => String(a[0]).localeCompare(String(b[0])))
+        expect(targetRules).toEqual([
           ["items.product.categories.id", "ne", [toys.id]],
+          ["items.product.id", "ne", [...WEBSITE_SUNDAY_EXCLUDED_PRODUCT_IDS].sort()],
         ])
 
         const monday21 = Date.parse("2026-12-21T06:00:00Z")

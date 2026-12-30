@@ -144,14 +144,33 @@ export function desiredRules(): RuleSnapshot[] {
   return [WEBSITE_RULE]
 }
 
+/**
+ * The Babe Trio (Rabbit Bra + adhesive bra + Boob Tape for Rs 1,000, storefront
+ * spec 2026-12-31-babe-trio-design.md) must never take the Sunday 10% on top
+ * (Rahvi, 31 Dec 2026), so its products are left out of the 10% altogether,
+ * also when bought alone: one promotion can't tell "in a trio" from "alone".
+ * The trio's own promotions (BABE-TRIO-*) are created by the storefront's
+ * scripts/babe-trio-promotion.ts, which lists the same five ids.
+ */
+export const WEBSITE_SUNDAY_EXCLUDED_PRODUCT_IDS: readonly string[] = [
+  "prod_01KQPNEG4HP2VQ6AGSTZ10ZBKM", // IS520 Rabbit Bra
+  "prod_01M87DYN36ZYYK9A0TZQFSARNM", // IS2499 Adhesive Breast Lift Pads (same shape)
+  "prod_01M87DYN9B475NAZ5SBB35NPT9", // IS2500 Lace-Up Adhesive Bra
+  "prod_01KQPNEH5137C34ZT819XTW7WD", // IS522 Push Up Butterfly Bra (old code)
+  "prod_01KQPN0YQFEWSA0WXYAQX0N4YF", // IS1361 Boob Tape
+]
+
 export function desiredApplicationMethod(toysCategoryId: string): DesiredPromotion["application_method"] {
   return {
     type: "percentage",
     target_type: "items",
     allocation: "across",
     value: WEBSITE_SUNDAY_PERCENT,
-    // "ne" on a list passes only when none of the item's categories is in it.
-    target_rules: [{ attribute: "items.product.categories.id", operator: "ne", values: [toysCategoryId] }],
+    // Every target rule must pass. "ne" on a list passes only when none of the item's values is in it.
+    target_rules: [
+      { attribute: "items.product.categories.id", operator: "ne", values: [toysCategoryId] },
+      { attribute: "items.product.id", operator: "ne", values: [...WEBSITE_SUNDAY_EXCLUDED_PRODUCT_IDS] },
+    ],
   }
 }
 
@@ -234,7 +253,7 @@ export async function ensureWebsiteSunday(deps: EnsureDeps, env: Env, nowMs: num
     Number(am.value) !== want.value ||
     !sameRules(am.target_rules ?? [], want.target_rules)
   ) {
-    problems.push(`promotion discount differs from ${WEBSITE_SUNDAY_PERCENT}% off items, toys left out`)
+    problems.push(`promotion discount differs from ${WEBSITE_SUNDAY_PERCENT}% off items, toys and the Babe Trio left out`)
   }
   if (problems.length) {
     // Still tie it to its Sunday window: an unlinked promotion runs every day.

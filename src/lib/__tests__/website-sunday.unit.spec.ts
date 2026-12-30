@@ -1,5 +1,7 @@
 import {
   WEBSITE_SUNDAY_CODE,
+  WEBSITE_SUNDAY_EXCLUDED_PRODUCT_IDS,
+  desiredApplicationMethod,
   ensureWebsiteSunday,
   isWebsiteSundayCode,
   sundayWindow,
@@ -63,12 +65,14 @@ describe("isWebsiteSundayCode", () => {
 // ---------- ensureWebsiteSunday ----------
 
 const RIGHT_RULES = [{ attribute: "metadata.cart_type", operator: "eq", values: ["instock"] }]
+const TOYS_RULE = { attribute: "items.product.categories.id", operator: "ne", values: [TOYS] }
+const TRIO_RULE = { attribute: "items.product.id", operator: "ne", values: [...WEBSITE_SUNDAY_EXCLUDED_PRODUCT_IDS] }
 const RIGHT_METHOD = {
   type: "percentage",
   target_type: "items",
   allocation: "across",
   value: 10,
-  target_rules: [{ attribute: "items.product.categories.id", operator: "ne", values: [TOYS] }],
+  target_rules: [TOYS_RULE, TRIO_RULE],
 }
 
 function fakeDeps(state: { campaign: CampaignSnapshot | null; promo: PromoSnapshot | null }) {
@@ -212,9 +216,28 @@ describe("ensureWebsiteSunday", () => {
     expect(res).toEqual({
       status: "drift",
       sunday: "2026-12-27",
-      problems: ["promotion discount differs from 10% off items, toys left out"],
+      problems: ["promotion discount differs from 10% off items, toys and the Babe Trio left out"],
     })
     expect(calls).toEqual(['updatePromotion:promo_1:{"campaign_id":"camp_1"}'])
+  })
+
+  it("leaves the Babe Trio products out of the 10% (toys rule first, then the trio's five products)", () => {
+    expect(WEBSITE_SUNDAY_EXCLUDED_PRODUCT_IDS).toHaveLength(5)
+    expect(desiredApplicationMethod(TOYS).target_rules).toEqual([TOYS_RULE, TRIO_RULE])
+  })
+
+  it("a live promotion without the trio rule is drift, and is not rewritten", async () => {
+    const { deps, calls } = fakeDeps({
+      campaign: { id: "camp_1", starts_at: "2026-12-26T20:00:00.000Z", ends_at: "2026-12-27T19:59:59.000Z" },
+      promo: goodPromo({ application_method: { ...RIGHT_METHOD, target_rules: [TOYS_RULE] } }),
+    })
+    const res = await ensureWebsiteSunday(deps, on, MONDAY)
+    expect(res).toEqual({
+      status: "drift",
+      sunday: "2026-12-27",
+      problems: ["promotion discount differs from 10% off items, toys and the Babe Trio left out"],
+    })
+    expect(calls).toEqual([])
   })
 
   it("reports drift when the discount method changed (e.g. 20% or toys included)", async () => {
@@ -226,7 +249,7 @@ describe("ensureWebsiteSunday", () => {
     expect(res).toEqual({
       status: "drift",
       sunday: "2026-12-27",
-      problems: ["promotion discount differs from 10% off items, toys left out"],
+      problems: ["promotion discount differs from 10% off items, toys and the Babe Trio left out"],
     })
   })
 
