@@ -4,6 +4,8 @@ import {
   shopBreakActive,
   shopBreakPickupResumesLabel,
   shopBreakPickupResumesOn,
+  shopBreakPostageResumesLabel,
+  shopBreakPostageResumesOn,
   shopBreakResumesLabel,
   shopBreakResumesOn,
 } from "../shop-break"
@@ -40,6 +42,32 @@ describe("shopBreakPickupResumesOn", () => {
   })
 })
 
+describe("shopBreakPostageResumesOn", () => {
+  it("postage is posted 13 Jan, with pick-up (Rahvi, 31 Dec)", () => {
+    expect(shopBreakPostageResumesOn({})).toBe("2027-01-13")
+  })
+
+  it("moves with SHOP_BREAK_POSTAGE_RESUMES_ON and ignores a malformed one", () => {
+    expect(shopBreakPostageResumesOn({ SHOP_BREAK_POSTAGE_RESUMES_ON: "2027-01-11" })).toBe("2027-01-11")
+    for (const bad of ["13/01/2027", "soon", ""]) {
+      expect(shopBreakPostageResumesOn({ SHOP_BREAK_POSTAGE_RESUMES_ON: bad })).toBe("2027-01-13")
+    }
+  })
+
+  it("is never later than delivery, so ending the break early moves it too", () => {
+    expect(shopBreakPostageResumesOn({ SHOP_BREAK_RESUMES_ON: "2027-01-08" })).toBe("2027-01-08")
+    expect(
+      shopBreakPostageResumesOn({ SHOP_BREAK_POSTAGE_RESUMES_ON: "2027-01-20" }),
+    ).toBe("2027-01-14")
+  })
+
+  it("does not move pick-up or delivery", () => {
+    const env = { SHOP_BREAK_POSTAGE_RESUMES_ON: "2027-01-11" }
+    expect(shopBreakPickupResumesOn(env)).toBe("2027-01-13")
+    expect(shopBreakResumesOn(env)).toBe("2027-01-14")
+  })
+})
+
 describe("isBreakStoryDay", () => {
   it("break story days: 31 Dec to 13 Jan", () => {
     expect(isBreakStoryDay("2026-12-30", {})).toBe(false)
@@ -55,6 +83,8 @@ describe("labels", () => {
   it("writes the dates the way customers read them", () => {
     expect(shopBreakResumesLabel({})).toBe("Thu 14 Jan")
     expect(shopBreakPickupResumesLabel({})).toBe("Wed 13 Jan")
+    expect(shopBreakPostageResumesLabel({})).toBe("Wed 13 Jan")
+    expect(shopBreakPostageResumesLabel({ SHOP_BREAK_POSTAGE_RESUMES_ON: "2027-01-11" })).toBe("Mon 11 Jan")
     expect(breakDateLong("2027-01-14")).toBe("Thursday 14 January")
     expect(breakDateLong("2027-01-13")).toBe("Wednesday 13 January")
   })
