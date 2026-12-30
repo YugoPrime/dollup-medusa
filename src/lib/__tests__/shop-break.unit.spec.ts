@@ -68,6 +68,27 @@ describe("shopBreakPostageResumesOn", () => {
   })
 })
 
+describe("a date that looks right but is not a real day", () => {
+  // A typo in Coolify must fall back, never reach a customer or throw: the
+  // labels are built for every order email, break or not.
+  const impossible = ["2027-13-01", "2027-01-00", "2027-00-10", "2027-02-30"]
+
+  it("falls back to the default for each of the three dates", () => {
+    for (const bad of impossible) {
+      expect(shopBreakResumesOn({ SHOP_BREAK_RESUMES_ON: bad })).toBe("2027-01-14")
+      expect(shopBreakPickupResumesOn({ SHOP_BREAK_PICKUP_RESUMES_ON: bad })).toBe("2027-01-13")
+      expect(shopBreakPostageResumesOn({ SHOP_BREAK_POSTAGE_RESUMES_ON: bad })).toBe("2027-01-13")
+    }
+  })
+
+  it("still writes a label", () => {
+    for (const bad of impossible) {
+      expect(shopBreakResumesLabel({ SHOP_BREAK_RESUMES_ON: bad })).toBe("Thu 14 Jan")
+      expect(shopBreakPostageResumesLabel({ SHOP_BREAK_POSTAGE_RESUMES_ON: bad })).toBe("Wed 13 Jan")
+    }
+  })
+})
+
 describe("isBreakStoryDay", () => {
   it("break story days: 31 Dec to 13 Jan", () => {
     expect(isBreakStoryDay("2026-12-30", {})).toBe(false)

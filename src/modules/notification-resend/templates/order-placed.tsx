@@ -161,7 +161,7 @@ export default function OrderPlacedEmail(data: OrderPlacedEmailData) {
             }}
           >
             Pick-up at Pereybere reopens {pickupResumesLong}. Postage orders
-            are posted {postageResumesLong}. Home delivery restarts{" "}
+            are posted from {postageResumesLong}. Home delivery restarts{" "}
             {deliveryResumesLong}. Nothing is posted or delivered before then.
             We&apos;ll be in touch as soon as yours is on its way. Thank you
             for waiting.

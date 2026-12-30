@@ -10,7 +10,7 @@
  *  - the break story days, 31 Dec to 13 Jan: no After Dark story, no After
  *    Dark line on lingerie stories, no grid post.
  *
- * Mirrors BREAK_NOTICE_FROM, PICKUP_RESUMES_YMD, POSTAGE_RESUMES_YMD and
+ * Mirrors BREAK_NOTICE_FROM, PICKUP_RESUMES_YMD, POSTAGE_RESUMES_LABEL and
  * DELIVERY_RESUMES_YMD in the storefront's src/lib/checkout.ts. If one moves,
  * move the other, or the site and the emails promise different dates.
  *
@@ -40,9 +40,22 @@ const MONTHS = [
   "July", "August", "September", "October", "November", "December",
 ]
 
+/** True for a real calendar day: "2027-13-01" and "2027-02-30" are not. */
+function isRealDay(ymd: string): boolean {
+  if (!YMD.test(ymd)) return false
+  const [y, m, d] = ymd.split("-").map(Number)
+  const at = new Date(Date.UTC(y, m - 1, d))
+  return at.getUTCFullYear() === y && at.getUTCMonth() === m - 1 && at.getUTCDate() === d
+}
+
+/**
+ * An env date, or the default when it is missing, malformed or not a real
+ * day. The labels are built for every order email, so a typo here must never
+ * throw or reach a customer.
+ */
 function ymdOverride(raw: string | undefined, fallback: string): string {
   const value = raw?.trim() ?? ""
-  return YMD.test(value) ? value : fallback
+  return isRealDay(value) ? value : fallback
 }
 
 /** The day home delivery restarts, and the last day of the notice plus one. */
