@@ -1,6 +1,6 @@
 import { sortSizes } from "../../lib/feed-size-label"
 import { isBreakStoryDay } from "../../lib/shop-break"
-import { classifyImageKind, stripUploadCode, type ImageKind } from "../stories/image-kind"
+import { classifyImageKind, imageBelongsToColor, stripUploadCode, type ImageKind } from "../stories/image-kind"
 import type { ProductSnapshot, SnapshotVariant } from "../stories/snapshot"
 import {
   BEACH_ONE_ROTATION,
@@ -680,22 +680,37 @@ function pickSeasonal(
  * colour is never shown again in the small ones.
  *
  * Photo roles are read past Medusa's upload code. Each colour in stock claims
- * a front in order, so colour rows that share a photo list never repeat one.
+ * a front, so colour rows that share a photo list never repeat one. Colours
+ * whose name is in a file name claim first: a colour whose name is in no file
+ * name holds the whole product list (partitionImagesForVariant) and would
+ * otherwise take another colour's photo and put its own name on it. It takes
+ * what the named colours leave, or nothing. The rows then go back to stock
+ * order.
  * The lead is the first colour whose list holds the back of its own front
  * (same file name apart from the -b / -back suffix: a row can hold other
- * colours' photos, see partitionImagesForVariant), else the first colour with
- * a front. The two others are the first two remaining colours with a front.
+ * colours' photos), else the first colour with a front. The two others are
+ * the first two remaining colours with a front.
  * Null when fewer than three colours have a front of their own.
  */
 function pickColorRail(snapshot: ProductSnapshot): PickedRender | null {
+  const rows = snapshot.variants_in_stock
+  const namesOwnPhotos = (variant: SnapshotVariant): boolean =>
+    variant.image_urls.some((url) => imageBelongsToColor(url, variant.color ?? ""))
   const taken = new Set<string>()
-  const withFront: Array<{ variant: SnapshotVariant; front: string }> = []
-  for (const variant of snapshot.variants_in_stock) {
-    const front = pickFront(variant, taken, kindPastUploadCode)
-    if (!front) continue
-    taken.add(front)
-    withFront.push({ variant, front })
+  const fronts = new Map<SnapshotVariant, string>()
+  for (const named of [true, false]) {
+    for (const variant of rows) {
+      if (namesOwnPhotos(variant) !== named) continue
+      const front = pickFront(variant, taken, kindPastUploadCode)
+      if (!front) continue
+      taken.add(front)
+      fronts.set(variant, front)
+    }
   }
+  const withFront = rows.flatMap((variant) => {
+    const front = fronts.get(variant)
+    return front ? [{ variant, front }] : []
+  })
   if (withFront.length < 3) return null
 
   const ownBack = (c: { variant: SnapshotVariant; front: string }): string | null => {

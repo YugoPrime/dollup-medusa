@@ -41,8 +41,12 @@
 .bd-stamp .in b { position: absolute; left: 0; right: 0; bottom: 10px; text-align: center; font-size: 15px; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; color: #7A5A2E; }
 .bd-stamp .in em { position: absolute; right: 9px; top: 6px; font-family: "Playfair Display", serif; font-style: normal; font-weight: 700; font-size: 27px; color: var(--bd-sea-dk); }
 
-/* ---------- sand and words ---------- */
-.lower { position: absolute; z-index: 3; left: 0; right: 0; top: 1384px; bottom: 0; padding: 10px 60px 0; background: linear-gradient(180deg, #FBF1DE 0%, #F7E6CB 100%);
+/* ---------- sand and words ----------
+ * The block hangs from the foot of the screen: with a one-line name its top is
+ * at y 1384 and the button ends at y 1687. A two-line name grows the sand
+ * upward by one line; the button and the website line stay where they are,
+ * above y 1700 and clear of the sea. */
+.lower { position: absolute; z-index: 3; left: 0; right: 0; bottom: 0; padding: 10px 60px 179px; background: linear-gradient(180deg, #FBF1DE 0%, #F7E6CB 100%);
   display: flex; flex-direction: column; align-items: center; gap: 12px; }
 .dune { position: absolute; left: 0; bottom: calc(100% - 2px); width: 1080px; height: 90px; overflow: hidden; }
 .dune svg { position: absolute; left: 0; bottom: 0; width: 2160px; height: 90px; display: block; }

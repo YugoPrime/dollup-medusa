@@ -125,3 +125,35 @@ export function stripUploadCode(url: string): string {
   if (dash <= 0 || !UPLOAD_CODE.test(stem.slice(dash + 1))) return url
   return `${base.slice(0, slash + 1)}${stem.slice(0, dash)}${name.slice(dot)}${rest}`
 }
+
+function fileToken(value: string): string {
+  return value.toLowerCase().replace(/[^a-z0-9._-]/g, "_").replace(/_{2,}/g, "_")
+}
+
+/**
+ * Pure function. True when the URL's file name carries the colour as a
+ * hyphen-delimited segment. Case-insensitive. An empty colour is false, so
+ * the caller can fall back to the full list.
+ *
+ * Two-word colours: the sourcing uploader (lib/sourcing/r2-upload.ts) turns
+ * every character outside [a-z0-9._-] into "_", so "Light Brown" is stored as
+ * "is2478-light_brown.jpg". Colour and file name are normalised the same way
+ * (a file that kept its space, URL-encoded, too) and the colour must be a
+ * whole segment, so "Red" never claims "rose_red".
+ *
+ * product-source uses it to give each colour its own photos; a colour whose
+ * name is in no file name gets the whole product list instead. The 3-colour
+ * rail asks the same question to tell those two kinds of row apart.
+ */
+export function imageBelongsToColor(url: string, color: string): boolean {
+  if (!color) return false
+  const filename = url.split("?")[0].split("#")[0].split("/").pop() ?? ""
+  const noExt = filename.replace(/\.[a-z0-9]+$/i, "")
+  let decoded = noExt
+  try {
+    decoded = decodeURIComponent(noExt)
+  } catch {
+    // a stray "%" in a file name: match it as written
+  }
+  return `-${fileToken(decoded)}-`.includes(`-${fileToken(color)}-`)
+}

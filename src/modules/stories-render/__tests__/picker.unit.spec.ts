@@ -1803,6 +1803,42 @@ describe("pickTemplate", () => {
       expect(pickTemplate(noBack, 0)!.slot_inputs).toEqual({ hero: up("IS9-pink"), color_b: up("IS9-grey"), color_c: up("IS9-black") })
     })
 
+    it("a colour whose name is in no file name takes what the named colours leave: its name never goes on another colour's photo", () => {
+      // "White" is in no file name, so product-source gives that row the whole
+      // photo list. Claiming in stock order, it took the black photo: the big
+      // photo read "White" on the black piece, with the black back, and Black
+      // lost its place.
+      const all = [up("IS8-black"), up("IS8-black-b"), up("IS8-pink"), up("IS8-red")]
+      const named = [
+        row("Black", [up("IS8-black"), up("IS8-black-b")], ["M"]),
+        row("Pink", [up("IS8-pink")], ["L"]),
+        row("Red", [up("IS8-red")], ["XL"]),
+      ]
+      const s = snapshot({ variants_in_stock: [row("White", all, ["S"]), ...named], variant_in_stock_count: 4 })
+      const picked = pickTemplate(s, 0)!
+      expect(picked.template_slug).toBe("color-mood-rail-v2")
+      expect(picked.slot_inputs).toEqual({ hero: up("IS8-black"), back: up("IS8-black-b"), color_b: up("IS8-pink"), color_c: up("IS8-red") })
+      expect(picked.text_overrides).toMatchObject({
+        hero_label: "Black", hero_size: "M", color_b_label: "Pink", size_b: "L", color_c_label: "Red", size_c: "XL",
+      })
+
+      // a photo no colour names is still White's to take, and White keeps its place in the stock order
+      const spare = snapshot({
+        variants_in_stock: [row("White", [...all, up("IS8-ivory")], ["S"]), ...named],
+        variant_in_stock_count: 4,
+      })
+      const withSpare = pickTemplate(spare, 0)!
+      expect(withSpare.slot_inputs).toEqual({ hero: up("IS8-black"), back: up("IS8-black-b"), color_b: up("IS8-ivory"), color_c: up("IS8-pink") })
+      expect(withSpare.text_overrides).toMatchObject({ hero_label: "Black", color_b_label: "White", size_b: "S", color_c_label: "Pink" })
+
+      // with one named colour fewer, nothing is left for White: two photos are not a rail
+      const three = snapshot({
+        variants_in_stock: [row("White", [up("IS8-black"), up("IS8-black-b"), up("IS8-pink")], ["S"]), named[0], named[1]],
+        variant_in_stock_count: 3,
+      })
+      expect(pickTemplate(three, 0)!.template_slug).not.toMatch(/^color-mood-rail/)
+    })
+
     it("a colour with no name sends an empty label, never the template's placeholder name", () => {
       const s = snapshot({
         variants_in_stock: [
