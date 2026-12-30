@@ -1,0 +1,48 @@
+{
+  "slug": "beach-glow",
+  "name": "Beach · Full screen · Golden hour",
+  "category": "single-product-multi-image",
+  "duration_seconds": 7,
+  "wave": 0,
+  "slots": [
+    {
+      "id": "front",
+      "hint": "front",
+      "label": "Front view (full screen)",
+      "required": true
+    },
+    {
+      "id": "back",
+      "hint": "back",
+      "label": "Back view (fades in through the sunlight)",
+      "required": false
+    }
+  ],
+  "text_overrides": [
+    {
+      "id": "kicker",
+      "default": "Every day is a",
+      "max_chars": 16
+    },
+    {
+      "id": "product_name",
+      "default": "Product Name",
+      "max_chars": 40
+    },
+    {
+      "id": "price",
+      "default": "Rs.0",
+      "max_chars": 12
+    },
+    {
+      "id": "size",
+      "default": "Size: S · M · L",
+      "max_chars": 28
+    },
+    {
+      "id": "sku",
+      "default": "IS0000",
+      "max_chars": 10
+    }
+  ]
+}

@@ -409,7 +409,7 @@ describe("pickTemplate", () => {
     expect(picked.text_overrides.size).toBeUndefined()
   })
 
-  it("color-mood-rail also populates per-color size_a / size_b / size_c", () => {
+  it("color-mood-rail-v2 gives each colour its own sizes: the lead on the big photo, the two others on their arches", () => {
     const s = snapshot({
       variants_in_stock: [
         color("pink", ["front"], { sizes: ["S", "M"] }),
@@ -419,11 +419,12 @@ describe("pickTemplate", () => {
       variant_in_stock_count: 3,
     })
     const picked = pickTemplate(s, 0)!
-    expect(picked.template_slug).toBe("color-mood-rail")
-    expect(picked.text_overrides.size_a).toBe("S · M")
+    expect(picked.template_slug).toBe("color-mood-rail-v2")
+    expect(picked.text_overrides.hero_size).toBe("S · M")
     expect(picked.text_overrides.size_b).toBe("L")
     expect(picked.text_overrides.size_c).toBe("M · L")
     expect(picked.text_overrides.size).toBeUndefined()
+    expect(picked.text_overrides.size_a).toBeUndefined()
   })
 
   it("per-color size_a shows 'One size' when that color has no size variants", () => {
@@ -1248,8 +1249,9 @@ describe("pickTemplate", () => {
 
     it("3-color templates are EXEMPT from the cap (always shows a 3-color template)", () => {
       // 2026-05-21: THREE_COLOR_ROTATION now has two entries (product-3colors,
-      // color-mood-rail). Exemption applies to both — even when product-3colors
-      // is over its cap, the picker should fall to color-mood-rail (also 3-color)
+      // and the rail: color-mood-rail-v2 since 2026-12-30). Exemption applies to
+      // both — even when product-3colors is over its cap, the picker should
+      // fall to the rail (also 3-color)
       // rather than drop to a single-image template, so the daily feed doesn't
       // misrepresent multi-color products.
       const s = snapshot({
@@ -1263,8 +1265,8 @@ describe("pickTemplate", () => {
       const counts = new Map<string, number>([["product-3colors", 5]])
       const p = pickTemplate(s, 0, counts)!
       // Picker should still land on a 3-color template — leastUsed picks
-      // color-mood-rail here (0 picks vs 5).
-      expect(["product-3colors", "color-mood-rail"]).toContain(p.template_slug)
+      // the rail here (0 picks vs 5).
+      expect(p.template_slug).toBe("color-mood-rail-v2")
     })
 
     it("both 3-color templates exempt — picks one even when BOTH are over the cap", () => {
@@ -1278,10 +1280,10 @@ describe("pickTemplate", () => {
       })
       const counts = new Map<string, number>([
         ["product-3colors", 5],
-        ["color-mood-rail", 5],
+        ["color-mood-rail-v2", 5],
       ])
       const p = pickTemplate(s, 0, counts)!
-      expect(["product-3colors", "color-mood-rail"]).toContain(p.template_slug)
+      expect(["product-3colors", "color-mood-rail-v2"]).toContain(p.template_slug)
     })
 
     it("all five product-2colors palette siblings must be capped before falling through to product-2colors-front", () => {
@@ -1498,10 +1500,37 @@ describe("pickTemplate", () => {
     expect(result!.text_overrides.size).toContain("L")
   })
 
-  describe("2026-05-21: color-mood-rail (3-color, front-only)", () => {
-    it("picks color-mood-rail when 3 colors exist but NO back shot anywhere", () => {
-      // The pink/blue/white variants only have front shots — product-3colors
-      // requires a back, so the picker must fall to color-mood-rail.
+  describe("2026-12-30: color-mood-rail-v2 (3 colours, no repeated colour, back photo first)", () => {
+    const fs = require("fs") as typeof import("fs")
+    const path = require("path") as typeof import("path")
+    const LINGERIE = "pcat_01KN5D9SVBWPSN8PB20JJFVDKF"
+    const CODE = "01M87JWNM7QTV3ZNBKZRX05FM5"
+    /** A photo named the way Medusa stores an upload: `<name>-<26-character code>.jpg`. */
+    const up = (name: string) => `https://r2/${name}-${CODE}.jpg`
+    const row = (colorName: string, image_urls: string[], sizes: string[]): SnapshotVariant => ({
+      id: colorName,
+      sku: `IS2524-${sizes[0]}-${colorName}`,
+      color: colorName,
+      color_code: null,
+      sizes,
+      image_urls,
+    })
+    /** IS2524 as it is in the shop: only the second colour (red) has a back photo. */
+    const is2524 = (over: Partial<ProductSnapshot> = {}) =>
+      snapshot({
+        name: "Lace Babydoll Lingerie",
+        price_mur: 850,
+        variants_in_stock: [
+          row("pink", [up("IS2524-pink")], ["L", "XXL"]),
+          row("red", [up("IS2524-red"), up("IS2524-red-b")], ["XXL"]),
+          row("burgandy", [up("IS2524-burgandy")], ["S", "L", "XL", "XXL"]),
+        ],
+        variant_in_stock_count: 3,
+        ...over,
+      })
+
+    it("3 colours and no back photo anywhere → the big photo plus the two OTHER colours, no back slot", () => {
+      // product-3colors requires a back, so the picker must fall to the rail.
       const s = snapshot({
         variants_in_stock: [
           color("pink", ["front"]),
@@ -1511,32 +1540,40 @@ describe("pickTemplate", () => {
         variant_in_stock_count: 3,
       })
       const picked = pickTemplate(s, 0)!
-      expect(picked.template_slug).toBe("color-mood-rail")
-      expect(picked.slot_inputs.hero).toBe("https://r2/pink.jpg")
-      expect(picked.slot_inputs.color_a).toBe("https://r2/pink.jpg")
-      expect(picked.slot_inputs.color_b).toBe("https://r2/blue.jpg")
-      expect(picked.slot_inputs.color_c).toBe("https://r2/white.jpg")
+      expect(picked.template_slug).toBe("color-mood-rail-v2")
+      expect(picked.slot_inputs).toEqual({
+        hero: "https://r2/pink.jpg",
+        color_b: "https://r2/blue.jpg",
+        color_c: "https://r2/white.jpg",
+      })
     })
 
-    it("populates color_a/b/c labels from variant color names", () => {
+    it("the big photo's tag carries the lead colour and its sizes; the arches carry the two others", () => {
       const s = snapshot({
         name: "Wrap Sleeve Dress",
         variants_in_stock: [
-          color("v1", ["front"], { color: "Cream" }),
-          color("v2", ["front"], { color: "Sage" }),
-          color("v3", ["front"], { color: "Black" }),
+          color("v1", ["front"], { color: "Cream", sizes: ["S"] }),
+          color("v2", ["front"], { color: "Sage", sizes: ["M", "L"] }),
+          color("v3", ["front"], { color: "Black", sizes: [] }),
         ],
         variant_in_stock_count: 3,
       })
       const picked = pickTemplate(s, 0)!
-      expect(picked.template_slug).toBe("color-mood-rail")
-      expect(picked.text_overrides.color_a_label).toBe("Cream")
-      expect(picked.text_overrides.color_b_label).toBe("Sage")
-      expect(picked.text_overrides.color_c_label).toBe("Black")
-      expect(picked.text_overrides.product_name).toBe("Wrap Sleeve Dress")
+      expect(picked.template_slug).toBe("color-mood-rail-v2")
+      // exactly these keys: no color_a_label / size_a (the old repeat), no sku
+      expect(picked.text_overrides).toEqual({
+        price: "Rs.1290",
+        product_name: "Wrap Sleeve Dress",
+        hero_label: "Cream",
+        hero_size: "S",
+        color_b_label: "Sage",
+        size_b: "M · L",
+        color_c_label: "Black",
+        size_c: "One size",
+      })
     })
 
-    it("rotates with product-3colors when a back is available (slot 0 → product-3colors, slot 1 → color-mood-rail)", () => {
+    it("rotates with product-3colors when a back is available; the rail then shows that back first", () => {
       const s = snapshot({
         variants_in_stock: [
           color("pink", ["front", "back"]),
@@ -1545,13 +1582,27 @@ describe("pickTemplate", () => {
         ],
         variant_in_stock_count: 3,
       })
-      expect(pickTemplate(s, 0)!.template_slug).toBe("product-3colors")
-      expect(pickTemplate(s, 1)!.template_slug).toBe("color-mood-rail")
+      const flip = pickTemplate(s, 0)!
+      expect(flip.template_slug).toBe("product-3colors")
+      expect(flip.slot_inputs).toEqual({
+        front_a: "https://r2/pink.jpg",
+        front_b: "https://r2/blue.jpg",
+        front_c: "https://r2/white.jpg",
+        back: "https://r2/pink-b.jpg",
+      })
+      const rail = pickTemplate(s, 1)!
+      expect(rail.template_slug).toBe("color-mood-rail-v2")
+      expect(rail.slot_inputs).toEqual({
+        hero: "https://r2/pink.jpg",
+        back: "https://r2/pink-b.jpg",
+        color_b: "https://r2/blue.jpg",
+        color_c: "https://r2/white.jpg",
+      })
       expect(pickTemplate(s, 2)!.template_slug).toBe("product-3colors")
-      expect(pickTemplate(s, 3)!.template_slug).toBe("color-mood-rail")
+      expect(pickTemplate(s, 3)!.template_slug).toBe("color-mood-rail-v2")
     })
 
-    it("on-sale still wins over color-mood-rail (sale signal is stronger than multi-color layout)", () => {
+    it("on-sale still wins over the rail (sale signal is stronger than multi-color layout)", () => {
       const s = snapshot({
         price_mur: 990,
         compare_at_price_mur: 1490,
@@ -1565,24 +1616,87 @@ describe("pickTemplate", () => {
       expect(pickTemplate(s, 0)!.template_slug).toBe("on-sale")
     })
 
-    it("REGRESSION: color-mood-rail never receives a back slot in slot_inputs", () => {
-      // The color-mood-rail template HTML doesn't have a `data-hf-image="back"`
-      // attribute — feeding it a back would be a silent miss.
+    it("the back is always the lead colour's own: the colour that has a back leads, wherever it is in the list", () => {
       const s = snapshot({
         variants_in_stock: [
-          color("pink", ["front", "back"]),
-          color("blue", ["front"]),
+          color("pink", ["front"]),
+          color("blue", ["front", "back"]),
           color("white", ["front"]),
         ],
         variant_in_stock_count: 3,
       })
-      // slot 1 lands on color-mood-rail per the rotation
+      // slot 1 lands on the rail per the rotation
       const picked = pickTemplate(s, 1)!
-      expect(picked.template_slug).toBe("color-mood-rail")
-      expect(picked.slot_inputs.back).toBeUndefined()
+      expect(picked.template_slug).toBe("color-mood-rail-v2")
+      expect(picked.slot_inputs).toEqual({
+        hero: "https://r2/blue.jpg",
+        back: "https://r2/blue-b.jpg",
+        color_b: "https://r2/pink.jpg",
+        color_c: "https://r2/white.jpg",
+      })
+      expect(picked.text_overrides).toMatchObject({ hero_label: "blue", color_b_label: "pink", color_c_label: "white" })
     })
 
-    it("least-used rotation balances product-3colors vs color-mood-rail when a count map is passed", () => {
+    it("4 colours and only the 4th has a back → it leads; the arches show colours 1 and 2", () => {
+      const s = snapshot({
+        variants_in_stock: [
+          color("pink", ["front"]),
+          color("blue", ["front"]),
+          color("white", ["front"]),
+          color("black", ["front", "back"], { sizes: ["XL"] }),
+        ],
+        variant_in_stock_count: 4,
+      })
+      const picked = pickTemplate(s, 1)!
+      expect(picked.template_slug).toBe("color-mood-rail-v2")
+      expect(picked.slot_inputs).toEqual({
+        hero: "https://r2/black.jpg",
+        back: "https://r2/black-b.jpg",
+        color_b: "https://r2/pink.jpg",
+        color_c: "https://r2/blue.jpg",
+      })
+      expect(picked.text_overrides).toMatchObject({ hero_label: "black", hero_size: "XL", color_b_label: "pink", color_c_label: "blue" })
+    })
+
+    it("IS2524 (names stored with Medusa's upload code): red leads with its own back, pink and burgandy follow", () => {
+      // product-3colors still reads raw names, finds no back, and never takes a turn
+      for (const slot of [0, 1]) {
+        const p = pickTemplate(is2524(), slot)!
+        expect(p.template_slug).toBe("color-mood-rail-v2")
+        expect(p.slot_inputs).toEqual({
+          hero: up("IS2524-red"),
+          back: up("IS2524-red-b"),
+          color_b: up("IS2524-pink"),
+          color_c: up("IS2524-burgandy"),
+        })
+        expect(p.text_overrides).toEqual({
+          price: "Rs.850",
+          product_name: "Lace Babydoll Lingerie",
+          hero_label: "red",
+          hero_size: "XXL",
+          color_b_label: "pink",
+          size_b: "L · XXL",
+          color_c_label: "burgandy",
+          size_c: "S · L · XL · XXL",
+        })
+      }
+    })
+
+    it("a real or detail shot listed first never becomes the big photo or an arch (upload-code names)", () => {
+      const s = snapshot({
+        variants_in_stock: [
+          row("pink", [up("IS1-pink-r"), up("IS1-pink")], ["S"]),
+          row("blue", [up("IS1-blue-1"), up("IS1-blue")], ["S"]),
+          row("white", [up("IS1-white")], ["S"]),
+        ],
+        variant_in_stock_count: 3,
+      })
+      const picked = pickTemplate(s, 0)!
+      expect(picked.template_slug).toBe("color-mood-rail-v2")
+      expect(picked.slot_inputs).toEqual({ hero: up("IS1-pink"), color_b: up("IS1-blue"), color_c: up("IS1-white") })
+    })
+
+    it("least-used rotation balances product-3colors vs the rail when a count map is passed", () => {
       const s = snapshot({
         variants_in_stock: [
           color("pink", ["front", "back"]),
@@ -1592,9 +1706,196 @@ describe("pickTemplate", () => {
         variant_in_stock_count: 3,
       })
       const counts = new Map<string, number>([["product-3colors", 3]])
-      // color-mood-rail has 0 picks vs product-3colors's 3 → least-used picks color-mood-rail
+      // the rail has 0 picks vs product-3colors's 3 → least-used picks the rail
       const p = pickTemplate(s, 0, counts)!
-      expect(p.template_slug).toBe("color-mood-rail")
+      expect(p.template_slug).toBe("color-mood-rail-v2")
+    })
+
+    it("3 colour rows but only two fronts of their own → a 2-colour design, never the rail", () => {
+      const s = snapshot({
+        variants_in_stock: [
+          color("red", ["front", "back"], { color: "red" }),
+          color("blue", ["front"], { color: "blue" }),
+          color("blue", ["front"], { color: "navy" }),
+        ],
+        variant_in_stock_count: 3,
+      })
+      for (const slot of [0, 1]) {
+        const slug = pickTemplate(s, slot)!.template_slug
+        expect(slug).not.toMatch(/^color-mood-rail/)
+        expect(slug).toMatch(/^(product-2colors|swipe-through-2color)/)
+      }
+    })
+
+    it("a colour that has only back and real photos (upload-code names) is never an arch: no rail", () => {
+      const s = snapshot({
+        variants_in_stock: [
+          row("pink", [up("IS1-pink")], ["S"]),
+          row("red", [up("IS1-red-b"), up("IS1-red-r")], ["S"]),
+          row("white", [up("IS1-white")], ["S"]),
+        ],
+        variant_in_stock_count: 3,
+      })
+      expect(pickTemplate(s, 0)!.template_slug).not.toMatch(/^color-mood-rail/)
+    })
+
+    it("lingerie carries the After Dark line on the rail", () => {
+      const LINE = "Psst… our 18+ After Dark collection is in stock · DM us"
+      const s = is2524({ tags: ["collection30"], category_ids: [LINGERIE] })
+      const p = pickTemplate(s, 0, new Map(), { planDate: "2026-12-30", lingerieLine: LINE })!
+      expect(p.template_slug).toBe("color-mood-rail-v2")
+      expect(p.text_overrides.afterdark_line).toBe(LINE)
+      expect(pickTemplate(s, 0, new Map(), { planDate: "2026-12-30" })!.text_overrides).not.toHaveProperty("afterdark_line")
+    })
+
+    it("long-form names (-front / -back): the colour with the back leads (is2025)", () => {
+      const s = snapshot({
+        variants_in_stock: [
+          row("Red", ["https://r2/is2025-xs-red-front.jpg"], ["XS", "S"]),
+          row("Black", ["https://r2/is2025-xs-black-front.jpg"], ["XS"]),
+          row("Green", ["https://r2/is2025-xs-green-front.jpg", "https://r2/is2025-xs-green-back.jpg", "https://r2/is2025-xs-green-real.jpg"], ["S"]),
+        ],
+        variant_in_stock_count: 3,
+      })
+      const picked = pickTemplate(s, 1)!
+      expect(picked.template_slug).toBe("color-mood-rail-v2")
+      expect(picked.slot_inputs).toEqual({
+        hero: "https://r2/is2025-xs-green-front.jpg",
+        back: "https://r2/is2025-xs-green-back.jpg",
+        color_b: "https://r2/is2025-xs-red-front.jpg",
+        color_c: "https://r2/is2025-xs-black-front.jpg",
+      })
+      expect(picked.text_overrides).toMatchObject({ hero_label: "Green", hero_size: "S", color_b_label: "Red", color_c_label: "Black" })
+    })
+
+    it("a colour row that holds every colour's photos: the back shown is the big photo's own (matched by file name), never another colour's", () => {
+      // "wine" is in no file name, so product-source gives that row the whole
+      // photo list. It claims the pink photo as its front; the red back in its
+      // list is not its back.
+      const all = [up("IS9-pink"), up("IS9-red"), up("IS9-red-b"), up("IS9-black")]
+      const s = snapshot({
+        variants_in_stock: [
+          row("wine", all, ["S"]),
+          row("red", [up("IS9-red"), up("IS9-red-b")], ["M"]),
+          row("black", [up("IS9-black")], ["L"]),
+        ],
+        variant_in_stock_count: 3,
+      })
+      const picked = pickTemplate(s, 0)!
+      expect(picked.template_slug).toBe("color-mood-rail-v2")
+      expect(picked.slot_inputs).toEqual({ hero: up("IS9-red"), back: up("IS9-red-b"), color_b: up("IS9-pink"), color_c: up("IS9-black") })
+      // two rows hold the whole list: grey claims IS9-red, whose own back is
+      // in its list, so that pair is shown
+      const two = snapshot({
+        variants_in_stock: [row("wine", all, ["S"]), row("grey", all, ["M"]), row("black", [up("IS9-black")], ["L"])],
+        variant_in_stock_count: 3,
+      })
+      expect(pickTemplate(two, 0)!.slot_inputs).toEqual({ hero: up("IS9-red"), back: up("IS9-red-b"), color_b: up("IS9-pink"), color_c: up("IS9-black") })
+      // the only back belongs to a photo nobody shows: no back at all
+      const noBack = snapshot({
+        variants_in_stock: [
+          row("wine", [up("IS9-pink"), up("IS9-red-b")], ["S"]),
+          row("grey", [up("IS9-grey")], ["M"]),
+          row("black", [up("IS9-black")], ["L"]),
+        ],
+        variant_in_stock_count: 3,
+      })
+      expect(pickTemplate(noBack, 0)!.slot_inputs).toEqual({ hero: up("IS9-pink"), color_b: up("IS9-grey"), color_c: up("IS9-black") })
+    })
+
+    it("a colour whose name is in no file name takes what the named colours leave: its name never goes on another colour's photo", () => {
+      // "White" is in no file name, so product-source gives that row the whole
+      // photo list. Claiming in stock order, it took the black photo: the big
+      // photo read "White" on the black piece, with the black back, and Black
+      // lost its place.
+      const all = [up("IS8-black"), up("IS8-black-b"), up("IS8-pink"), up("IS8-red")]
+      const named = [
+        row("Black", [up("IS8-black"), up("IS8-black-b")], ["M"]),
+        row("Pink", [up("IS8-pink")], ["L"]),
+        row("Red", [up("IS8-red")], ["XL"]),
+      ]
+      const s = snapshot({ variants_in_stock: [row("White", all, ["S"]), ...named], variant_in_stock_count: 4 })
+      const picked = pickTemplate(s, 0)!
+      expect(picked.template_slug).toBe("color-mood-rail-v2")
+      expect(picked.slot_inputs).toEqual({ hero: up("IS8-black"), back: up("IS8-black-b"), color_b: up("IS8-pink"), color_c: up("IS8-red") })
+      expect(picked.text_overrides).toMatchObject({
+        hero_label: "Black", hero_size: "M", color_b_label: "Pink", size_b: "L", color_c_label: "Red", size_c: "XL",
+      })
+
+      // a photo no colour names is still White's to take, and White keeps its place in the stock order
+      const spare = snapshot({
+        variants_in_stock: [row("White", [...all, up("IS8-ivory")], ["S"]), ...named],
+        variant_in_stock_count: 4,
+      })
+      const withSpare = pickTemplate(spare, 0)!
+      expect(withSpare.slot_inputs).toEqual({ hero: up("IS8-black"), back: up("IS8-black-b"), color_b: up("IS8-ivory"), color_c: up("IS8-pink") })
+      expect(withSpare.text_overrides).toMatchObject({ hero_label: "Black", color_b_label: "White", size_b: "S", color_c_label: "Pink" })
+
+      // with one named colour fewer, nothing is left for White: two photos are not a rail
+      const three = snapshot({
+        variants_in_stock: [row("White", [up("IS8-black"), up("IS8-black-b"), up("IS8-pink")], ["S"]), named[0], named[1]],
+        variant_in_stock_count: 3,
+      })
+      expect(pickTemplate(three, 0)!.template_slug).not.toMatch(/^color-mood-rail/)
+    })
+
+    it("a colour with no name sends an empty label, never the template's placeholder name", () => {
+      const s = snapshot({
+        variants_in_stock: [
+          color("v1", ["front"], { color: "" }),
+          color("v2", ["front"], { color: " " }),
+          color("v3", ["front"], { color: "Black" }),
+        ],
+        variant_in_stock_count: 3,
+      })
+      const t = pickTemplate(s, 0)!.text_overrides
+      expect(t.hero_label).toBe("")
+      expect(t.color_b_label).toBe("")
+      expect(t.color_c_label).toBe("Black")
+    })
+
+    it("7 colours, two-word colours, long size lists and a long name: every text fits its max_chars, every key and slot exists in the template", () => {
+      const sizes = ["XS", "S", "M", "L", "XL", "XXL", "3XL", "4XL"]
+      const names = ["light brown", "dusty rose pink blush", "navy blue", "black", "white", "red", "green"]
+      const s = snapshot({
+        name: "Embroidered Mesh Long-Sleeve Maxi Party Dress With Bow",
+        tags: ["collection30"],
+        category_ids: [LINGERIE],
+        variants_in_stock: names.map((name, i) => color(`c${i}`, i === 4 ? ["front", "back"] : ["front"], { color: name, sizes })),
+        variant_in_stock_count: names.length,
+      })
+      const p = pickTemplate(s, 0, new Map([["product-3colors", 1]]), {
+        planDate: "2026-12-30",
+        lingerieLine: "Psst… our 18+ After Dark collection is in stock · DM us",
+      })!
+      expect(p.template_slug).toBe("color-mood-rail-v2")
+      // the 5th colour is the one with a back: it leads; the arches are colours 1 and 2
+      expect(p.slot_inputs).toEqual({
+        hero: "https://r2/c4.jpg",
+        back: "https://r2/c4-b.jpg",
+        color_b: "https://r2/c0.jpg",
+        color_c: "https://r2/c1.jpg",
+      })
+      const meta = JSON.parse(
+        fs.readFileSync(path.join(__dirname, "../../../story-templates", p.template_slug, "meta.json"), "utf8"),
+      ) as {
+        slots: Array<{ id: string; required: boolean }>
+        text_overrides: Array<{ id: string; max_chars: number }>
+      }
+      const limits = new Map(meta.text_overrides.map((o) => [o.id, o.max_chars]))
+      for (const [key, value] of Object.entries(p.text_overrides)) {
+        expect(limits.has(key)).toBe(true)
+        expect(value.length).toBeLessThanOrEqual(limits.get(key)!)
+      }
+      // the product's own facts are all sent; the fixed words ride on the template's defaults
+      for (const key of ["price", "product_name", "hero_label", "hero_size", "color_b_label", "size_b", "color_c_label", "size_c", "afterdark_line"]) {
+        expect(p.text_overrides).toHaveProperty(key)
+      }
+      expect(p.text_overrides.hero_label).toBe("white")
+      expect(p.text_overrides.color_c_label.endsWith("…")).toBe(true)
+      const slotIds = new Set(meta.slots.map((slot) => slot.id))
+      for (const key of Object.keys(p.slot_inputs)) expect(slotIds.has(key)).toBe(true)
+      for (const slot of meta.slots.filter((x) => x.required)) expect(p.slot_inputs).toHaveProperty(slot.id)
     })
   })
 
@@ -2007,7 +2308,7 @@ describe("Christmas templates", () => {
       color("black", ["front"], { color: "black" }),
       color("green", ["front"], { color: "green" }),
     ])
-    expect(["product-3colors", "color-mood-rail"]).toContain(slugOf(s))
+    expect(["product-3colors", "color-mood-rail-v2"]).toContain(slugOf(s))
   })
 
   it("Christmas beats the daily cutout guarantee", () => {
@@ -2115,9 +2416,21 @@ describe("Part 2 seasonal designs", () => {
   })
 
   describe("Beach day (beachwear)", () => {
-    it("Beachwear, and a child category alone, → beach-postcard with the back in the life ring", () => {
+    const CODE = "01M87JWNM7QTV3ZNBKZRX05FM5"
+    /** A photo named the way Medusa stores an upload: `<name>-<26-character code>.jpg`. */
+    const up = (name: string) => `https://r2/${name}-${CODE}.jpg`
+    const uploaded = (id: string, names: string[], colorName = "red"): SnapshotVariant => ({
+      id,
+      sku: `${id}-S`,
+      color: colorName,
+      color_code: null,
+      sizes: ["S", "M"],
+      image_urls: names.map(up),
+    })
+
+    it("Beachwear, and a child category alone, → beach-tide with the back photo", () => {
       const p = pickTemplate(beach([one("IS2508")]), 0, undefined, D5)!
-      expect(p.template_slug).toBe("beach-postcard")
+      expect(p.template_slug).toBe("beach-tide")
       expect(p.slot_inputs).toEqual({ front: "https://r2/IS2508.jpg", back: "https://r2/IS2508-b.jpg" })
       expect(p.text_overrides).toEqual({
         kicker: "Christmas is a",
@@ -2127,19 +2440,20 @@ describe("Part 2 seasonal designs", () => {
         sku: "IS2508",
         beach_line: ADV5,
       })
-      expect(slugOf(beach([one("IS2503")], { category_ids: [BIKINI_SETS] }), D5)).toBe("beach-postcard")
+      expect(slugOf(beach([one("IS2503")], { category_ids: [BIKINI_SETS] }), D5)).toBe("beach-tide")
     })
 
-    it("no back photo → no back key (the ring is hidden)", () => {
+    it("no back photo → no back key (the wave is off)", () => {
       expect(pickTemplate(beach([frontOnly()]), 0, undefined, D5)!.slot_inputs).toEqual({ front: "https://r2/IS2510.jpg" })
+      expect(pickTemplate(beach([frontOnly()]), 0, new Map([["beach-tide", 1]]), D5)!.slot_inputs).toEqual({ front: "https://r2/IS2510.jpg" })
     })
 
-    it("two colours → beach-duo; no distinct second front → beach-postcard", () => {
+    it("two colours → beach-duo; no distinct second front → beach-tide", () => {
       const p = pickTemplate(beach(two()), 0, undefined, D5)!
       expect(p.template_slug).toBe("beach-duo")
       expect(p.slot_inputs).toEqual({ front_a: "https://r2/pink.jpg", front_b: "https://r2/red.jpg", back: "https://r2/pink-b.jpg" })
       expect(p.text_overrides).toMatchObject({ kicker: "Christmas is a", color_a_label: "pink", color_b_label: "red", size_a: "S · M · L", size_b: "S · M", beach_line: ADV5 })
-      expect(slugOf(beach(shared()), D5)).toBe("beach-postcard")
+      expect(slugOf(beach(shared()), D5)).toBe("beach-tide")
     })
 
     it("beach words by date: Christmas words until 25 Dec, summer words after, never a Christmas wish in January", () => {
@@ -2161,9 +2475,67 @@ describe("Part 2 seasonal designs", () => {
       expect(slugOf(beach(many(3)), D5)).not.toMatch(/^beach-/)
     })
 
-    it("rotates the lagoon and sunset tints and respects the daily limit", () => {
-      expect(slugOf(beach([one("IS2508")]), D5, 0, new Map([["beach-postcard", 1]]))).toBe("beach-postcard-sunset")
-      expect(slugOf(beach([one("IS2508")]), D5, 0, new Map([["beach-postcard", 2], ["beach-postcard-sunset", 2]]))).not.toMatch(/^beach-/)
+    it("Tide and Golden hour take turns and respect the daily limit", () => {
+      expect(slugOf(beach([one("IS2508")]), D5, 0, new Map())).toBe("beach-tide")
+      const glow = pickTemplate(beach([one("IS2508")]), 0, new Map([["beach-tide", 1]]), D5)!
+      expect(glow.template_slug).toBe("beach-glow")
+      expect(glow.slot_inputs).toEqual({ front: "https://r2/IS2508.jpg", back: "https://r2/IS2508-b.jpg" })
+      // Golden hour has no website line (its card is slim): kicker, no beach_line
+      expect(glow.text_overrides).toEqual({
+        kicker: "Christmas is a",
+        product_name: "Cutout Ring One-Piece Swimsuit",
+        price: "Rs.1100",
+        size: "Size: S · M · L",
+        sku: "IS2508",
+      })
+      expect(slugOf(beach([one("IS2508")]), D5, 0, new Map([["beach-tide", 1], ["beach-glow", 1]]))).toBe("beach-tide")
+      expect(slugOf(beach([one("IS2508")]), D5, 0, new Map([["beach-tide", 2], ["beach-glow", 1]]))).toBe("beach-glow")
+      expect(slugOf(beach([one("IS2508")]), D5, 0, new Map([["beach-tide", 2], ["beach-glow", 2]]))).not.toMatch(/^beach-/)
+      // without a count map (the admin "Auto render" button) the slot's place decides
+      expect(slugOf(beach([one("IS2508")]), D5, 0)).toBe("beach-tide")
+      expect(slugOf(beach([one("IS2508")]), D5, 1)).toBe("beach-glow")
+    })
+
+    it("the small postcard is no longer picked", () => {
+      const map = new Map<string, number>()
+      for (let i = 0; i < 6; i++) {
+        const slug = slugOf(beach([one(`IS25${i}0`)]), D5, i, map)
+        expect(slug).not.toMatch(/^beach-postcard/)
+        map.set(slug, (map.get(slug) ?? 0) + 1)
+      }
+    })
+
+    it("photos stored with Medusa's upload code: the plain one is the front, the -b- one the back", () => {
+      for (const map of [undefined, new Map([["beach-tide", 1]])]) {
+        const p = pickTemplate(beach([uploaded("IS2504", ["IS2504", "IS2504-b", "IS2504-r"])]), 0, map, D5)!
+        expect(p.template_slug).toBe(map ? "beach-glow" : "beach-tide")
+        expect(p.slot_inputs).toEqual({ front: up("IS2504"), back: up("IS2504-b") })
+      }
+    })
+
+    it("the same photos listed back first, then a real shot: still the true front and the true back", () => {
+      const p = pickTemplate(beach([uploaded("IS2504", ["IS2504-b", "IS2504-r", "IS2504-1", "IS2504"])]), 0, undefined, D5)!
+      expect(p.template_slug).toBe("beach-tide")
+      expect(p.slot_inputs).toEqual({ front: up("IS2504"), back: up("IS2504-b") })
+    })
+
+    it("only back and real photos (upload-code names) → no beach story, so neither is ever shown as the front", () => {
+      const p = pickTemplate(beach([uploaded("IS2504", ["IS2504-b", "IS2504-r"])]), 0, undefined, D5)
+      expect(p?.template_slug ?? "").not.toMatch(/^beach-/)
+    })
+
+    it("two colours stored with upload codes → beach-duo with each colour's true front and colour A's own back", () => {
+      const p = pickTemplate(
+        beach([
+          uploaded("IS2492", ["IS2492-blue-b", "IS2492-blue"], "blue"),
+          uploaded("IS2492", ["IS2492-pink", "IS2492-pink-b"], "pink"),
+        ]),
+        0,
+        undefined,
+        D5,
+      )!
+      expect(p.template_slug).toBe("beach-duo")
+      expect(p.slot_inputs).toEqual({ front_a: up("IS2492-blue"), front_b: up("IS2492-pink"), back: up("IS2492-blue-b") })
     })
   })
 
@@ -2197,7 +2569,7 @@ describe("Part 2 seasonal designs", () => {
 
     it("party tag outside Dresses: the piece keeps its own category's design", () => {
       expect(slugOf(lingerie([one()], { tags: ["collection30", "party"] }), D5)).toBe("xmas-list")
-      expect(slugOf(beach([one("IS2508")], { tags: ["collection30", "party"] }), D5)).toBe("beach-postcard")
+      expect(slugOf(beach([one("IS2508")], { tags: ["collection30", "party"] }), D5)).toBe("beach-tide")
     })
 
     it("a piece that could be Christmas too: the first of the day is Party Edit, the next is Christmas", () => {
@@ -2246,8 +2618,8 @@ describe("Part 2 seasonal designs", () => {
       ["xmas-list-blush", () => pickTemplate(lingerie([one()], { name: LONG }), 0, new Map([["xmas-list", 1]]), D24L)],
       ["xmas-list-duo", () => pickTemplate(lingerie(two(), { name: LONG }), 0, undefined, D24L)],
       ["xmas-list-duo-blush", () => pickTemplate(lingerie(two(), { name: LONG }), 0, new Map([["xmas-list-duo", 1]]), D24L)],
-      ["beach-postcard", () => pickTemplate(beach([one()], { name: LONG }), 0, undefined, D24)],
-      ["beach-postcard-sunset", () => pickTemplate(beach([one()], { name: LONG }), 0, new Map([["beach-postcard", 1]]), D24)],
+      ["beach-tide", () => pickTemplate(beach([one()], { name: LONG }), 0, undefined, D24)],
+      ["beach-glow", () => pickTemplate(beach([one()], { name: LONG }), 0, new Map([["beach-tide", 1]]), D24)],
       ["beach-duo", () => pickTemplate(beach(two(), { name: LONG }), 0, undefined, D24)],
       ["beach-duo-sunset", () => pickTemplate(beach(two(), { name: LONG }), 0, new Map([["beach-duo", 1]]), D24)],
       ["party-edit", () => pickTemplate(party([one()], { name: LONG }), 0, undefined, D24)],

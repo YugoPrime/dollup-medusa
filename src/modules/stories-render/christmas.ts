@@ -128,7 +128,10 @@ export const PARTY_EDIT = {
 /** Base slug first, tint second; the picker takes the least used. */
 export const LIST_ONE_ROTATION = ["xmas-list", "xmas-list-blush"] as const
 export const LIST_TWO_ROTATION = ["xmas-list-duo", "xmas-list-duo-blush"] as const
-export const BEACH_ONE_ROTATION = ["beach-postcard", "beach-postcard-sunset"] as const
+// 2026-12-30: the two big-photo looks (Tide: whole photo, a wave brings the
+// back; Golden hour: full screen, sunlight brings the back) replaced
+// beach-postcard / beach-postcard-sunset, whose photo was a small card.
+export const BEACH_ONE_ROTATION = ["beach-tide", "beach-glow"] as const
 export const BEACH_TWO_ROTATION = ["beach-duo", "beach-duo-sunset"] as const
 export const PARTY_ONE_ROTATION = ["party-edit", "party-edit-champagne"] as const
 export const PARTY_TWO_ROTATION = ["party-edit-duo", "party-edit-duo-champagne"] as const
